@@ -24,6 +24,7 @@ class Wave3Tests(unittest.TestCase):
 
     def test_multi_hash_cropped_photo(self):
         from PIL import Image, ImageDraw
+
         from app.local_ai import compute_photo_hashes
 
         img = Image.new("RGB", (200, 200), (240, 240, 240))
@@ -45,6 +46,7 @@ class Wave3Tests(unittest.TestCase):
 
     def test_rapidocr_on_generated_png(self):
         from PIL import Image, ImageDraw
+
         from app.local_ai import extract_text_ocr
 
         img = Image.new("RGB", (400, 100), (255, 255, 255))

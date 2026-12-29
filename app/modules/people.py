@@ -247,9 +247,9 @@ class Wikidata(Module):
                   if any(v.get("id") == "Q5" for v in _claims(e, "P31") if isinstance(v, dict))]
         if not humans:
             return
-        desc = lambda e: ((e.get("descriptions") or {}).get("es") or (e.get("descriptions") or {}).get("en") or {}).get("value", "")  # noqa: E731
+        desc = lambda e: ((e.get("descriptions") or {}).get("es") or (e.get("descriptions") or {}).get("en") or {}).get("value", "")
         if len(humans) > 1 or partial:
-            label = lambda e: ((e.get("labels") or {}).get("es") or (e.get("labels") or {}).get("en") or {}).get("value", "")  # noqa: E731
+            label = lambda e: ((e.get("labels") or {}).get("es") or (e.get("labels") or {}).get("en") or {}).get("value", "")
             key = "Wikidata: personas con nombre parecido" if partial else "Wikidata: personas con este nombre"
             ctx.enrich({key: [f"{e['id']} · {label(e)} · {desc(e)}" for e in humans],
                         "_links": [[f"Wikidata {e['id']}", f"https://www.wikidata.org/wiki/{e['id']}"] for e in humans]})

@@ -4,16 +4,16 @@ import io
 import json
 import re
 import unicodedata
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter
 from urllib.parse import unquote, urlparse
 
 import httpx
 
 from ..util import EMAIL_RE
-from .chile import find_ruts
 from .base import Module, register
+from .chile import find_ruts
 
 DOC_MIME = r"application/(pdf|msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\..*)"
 EXT_BY_MIME = {
@@ -116,13 +116,13 @@ def meta_ooxml(data: bytes) -> dict:
     out: dict = {}
     if "docProps/core.xml" in z.namelist():
         core = ET.fromstring(z.read("docProps/core.xml"))
-        g = lambda p: _clean(core.findtext(p, namespaces=NS))  # noqa: E731
+        g = lambda p: _clean(core.findtext(p, namespaces=NS))
         out.update({"author": g("dc:creator"), "last_modified_by": g("cp:lastModifiedBy"), "title": g("dc:title"),
                     "created": (g("dcterms:created") or "")[:10] or None,
                     "modified": (g("dcterms:modified") or "")[:10] or None})
     if "docProps/app.xml" in z.namelist():
         app = ET.fromstring(z.read("docProps/app.xml"))
-        g = lambda p: _clean(app.findtext(f"ep:{p}", namespaces=NS))  # noqa: E731
+        g = lambda p: _clean(app.findtext(f"ep:{p}", namespaces=NS))
         tool = g("Application")
         if tool and g("AppVersion"):
             tool = f"{tool} {g('AppVersion')}"
@@ -142,8 +142,8 @@ def meta_ole(data: bytes) -> dict:
         m = ole.get_metadata()
     finally:
         ole.close()
-    dec = lambda v: _clean(v.decode("latin-1", "replace") if isinstance(v, bytes) else v)  # noqa: E731
-    date = lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else None  # noqa: E731
+    dec = lambda v: _clean(v.decode("latin-1", "replace") if isinstance(v, bytes) else v)
+    date = lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else None
     return {
         "author": dec(m.author), "last_modified_by": dec(m.last_saved_by), "title": dec(m.title),
         "creator_tool": dec(m.creating_application), "company": dec(m.company), "manager": dec(m.manager),
@@ -165,7 +165,7 @@ def extract(data: bytes, ext: str) -> dict:
 
 
 COMPANY_RE = re.compile(r"\b(limitada|ltda|spa|s\.?a\.?|s\.?r\.?l\.?|inc|llc|ltd|gmbh|corp|eirl|consultores|"
-                        r"asociados|ministerio|municipalidad|universidad|servicio|subsecretar[ií]a)\b\.?", re.I)
+                        r"asociados|ministerio|municipalidad|universidad|servicio|subsecretar[ií]a)\b\.?", re.IGNORECASE)
 
 
 def _fold(s: str) -> str:
@@ -179,7 +179,7 @@ def classify_author(s: str) -> tuple[str, str] | None:
         return None
     if COMPANY_RE.search(s):
         return "organization", s
-    if re.search(r"microsoft|office|adobe|writer|word|excel|acrobat|pdf|printer|impresora|scanner|canon|xerox|ricoh", s, re.I):
+    if re.search(r"microsoft|office|adobe|writer|word|excel|acrobat|pdf|printer|impresora|scanner|canon|xerox|ricoh", s, re.IGNORECASE):
         return None
     em = EMAIL_RE.search(s)
     if em:

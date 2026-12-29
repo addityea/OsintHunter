@@ -1,12 +1,12 @@
 import base64
 import ctypes
-from ctypes import wintypes
 import json
 import logging
 import os
 import shutil
 import sys
 import threading
+from ctypes import wintypes
 from pathlib import Path
 from urllib.parse import urlparse
 

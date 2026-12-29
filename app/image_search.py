@@ -157,7 +157,7 @@ def add_reverse_image_hits(case_id: int, entity_id: str, urls: list[str], engine
     with db.batch():
         for raw in urls[:50]:
             u = raw.strip()
-            if not u or not re.match(r"^https?://", u, re.I):
+            if not u or not re.match(r"^https?://", u, re.IGNORECASE):
                 continue
             ent, _ = db.upsert_entity(
                 case_id,
@@ -181,6 +181,7 @@ def _ensure_standard_image(data: bytes, filename: str) -> tuple[bytes, str, str]
         return data, "image.png", "image/png"
     try:
         import io
+
         from PIL import Image
         im = Image.open(io.BytesIO(data)).convert("RGB")
         buf = io.BytesIO()
@@ -246,7 +247,7 @@ async def _query_iqdb(data: bytes, filename: str) -> list[dict[str, Any]]:
             if r.status_code != 200:
                 return []
             html = r.text
-            for m in re.finditer(r'<td class="image"><a href="(//[^"]+|https?://[^"]+)"[^>]*>.*?(\d+)%\s*similarity', html, re.S | re.I):
+            for m in re.finditer(r'<td class="image"><a href="(//[^"]+|https?://[^"]+)"[^>]*>.*?(\d+)%\s*similarity', html, re.DOTALL | re.IGNORECASE):
                 u = m.group(1)
                 if u.startswith("//"):
                     u = "https:" + u

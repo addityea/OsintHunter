@@ -6,8 +6,7 @@ import io
 import json
 import math
 import re
-import struct
-from collections import Counter, defaultdict
+from collections import defaultdict
 from typing import Any
 
 import numpy as np
@@ -285,7 +284,7 @@ def _binary_and_stego(data: bytes, im: Image.Image) -> dict[str, Any]:
 
     # XMP embebido en crudo
     xmp_tools: list[str] = []
-    m_xmp = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", data, re.S)
+    m_xmp = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", data, re.DOTALL)
     if m_xmp:
         xmp_txt = m_xmp.group(0).decode("utf-8", "ignore")
         for tag in ("CreatorTool", "SoftwareAgent", "HistorySoftwareAgent", "ModifyDate", "CreateDate"):
@@ -370,7 +369,7 @@ def _metadata_text(data: bytes, im: Image.Image) -> str:
         elif isinstance(val, bytes) and len(val) < 40000:
             parts.append(f"{key}={val[:40000].decode('utf-8', 'ignore')}")
     # XMP embebido en el binario (JPEG APP1, WebP XMP chunk, etc.)
-    for m in re.finditer(rb"<\?xpacket[^>]*\?>.*?<\?xpacket[^>]*?>", data[:4_000_000], re.S):
+    for m in re.finditer(rb"<\?xpacket[^>]*\?>.*?<\?xpacket[^>]*?>", data[:4_000_000], re.DOTALL):
         parts.append(m.group(0).decode("utf-8", "ignore"))
     return "\n".join(parts)
 
@@ -379,13 +378,13 @@ def _provenance_checks(data: bytes, im: Image.Image) -> dict[str, Any]:
     """C2PA / Content Credentials + firmas de generadores de IA en metadatos."""
     meta = _metadata_text(data, im)
     meta_l = meta.lower()
-    c2pa_xmp = bool(re.search(r"c2pa", meta, re.I))
+    c2pa_xmp = bool(re.search(r"c2pa", meta, re.IGNORECASE))
     # cajas JUMBF/"c2pa" en el contenedor (JPEG/PNG/AVIF/WebP), no solo en XMP
-    c2pa_raw = bool(re.search(rb"c2pa", data[:6_000_000], re.I))
+    c2pa_raw = bool(re.search(rb"c2pa", data[:6_000_000], re.IGNORECASE))
     claim_generator = None
     for pat in (r'claim_generator(?:_alt)?="([^"]{3,90})"',
                 r'"claim_generator(?:_alt)?"\s*:\s*"([^"]{3,90})"'):
-        m = re.search(pat, meta, re.I)
+        m = re.search(pat, meta, re.IGNORECASE)
         if m:
             claim_generator = m.group(1).strip()
             break

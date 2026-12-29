@@ -29,7 +29,7 @@ class Module:
     def applies(self, entity: dict) -> bool:
         return entity["type"] in self.inputs
 
-    async def run(self, ctx: "Context") -> None:
+    async def run(self, ctx: Context) -> None:
         raise NotImplementedError
 
     def meta(self) -> dict:

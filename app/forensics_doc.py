@@ -75,7 +75,7 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
         alerts.append(f"PDF con {revisions} revisiones incrementales (fue guardado/editado después de su creación original)")
 
     # XMP raw metadata
-    m_xmp = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", data, re.S)
+    m_xmp = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", data, re.DOTALL)
     if m_xmp:
         xmp_txt = m_xmp.group(0).decode("utf-8", "ignore")
         for tag in ("CreatorTool", "Producer", "CreateDate", "ModifyDate", "MetadataDate", "creator"):
@@ -99,7 +99,7 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
     fake_redactions: list[dict[str, Any]] = []
     dark_rect_re = re.compile(
         rb"(?:(?:0(?:\.0+)?\s+){1,3}(?:g|rg|k|scn|sc)\s+)?(?:-?\d+(?:\.\d+)?\s+){4}re\s+(?:f\*?|B\*?)",
-        re.S,
+        re.DOTALL,
     )
     for idx, page in enumerate(reader.pages[:60], start=1):
         txt = (page.extract_text() or "").strip()
@@ -278,8 +278,8 @@ def diff_documents(name_a: str, data_a: bytes, name_b: str, data_b: bytes) -> di
     nums_a = Counter(NUM_RE.findall(txt_a))
     nums_b = Counter(NUM_RE.findall(txt_b))
     changed_numbers = {
-        "only_in_a": sorted(list((nums_a - nums_b).elements()))[:30],
-        "only_in_b": sorted(list((nums_b - nums_a).elements()))[:30],
+        "only_in_a": sorted((nums_a - nums_b).elements())[:30],
+        "only_in_b": sorted((nums_b - nums_a).elements())[:30],
     }
     sim = round(difflib.SequenceMatcher(None, txt_a[:40000], txt_b[:40000]).ratio() * 100, 1)
 

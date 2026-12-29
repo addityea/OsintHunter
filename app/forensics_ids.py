@@ -24,7 +24,7 @@ def _fmt_utc(ms: float) -> str | None:
         # Rango razonable: 2005-01-01 a 2035-01-01
         if not (1104537600000 <= ms <= 2051222400000):
             return None
-        d = dt.datetime.fromtimestamp(ms / 1000.0, tz=dt.timezone.utc)
+        d = dt.datetime.fromtimestamp(ms / 1000.0, tz=dt.UTC)
         return d.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + " UTC"
     except (OSError, OverflowError, ValueError):
         return None

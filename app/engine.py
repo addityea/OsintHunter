@@ -87,7 +87,7 @@ class Job:
             self._new.clear()
             try:
                 await asyncio.wait_for(self._new.wait(), 15)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 yield None  # keep-alive
 
 
@@ -378,7 +378,7 @@ class Engine:
             raise
         except Skip as e:
             status, msg = "skipped", str(e)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             status, msg = "error", f"Tiempo agotado ({int(m.timeout)} s)" + (f" · {ctx.found} hallazgos parciales" if ctx.found else "")
         except httpx.HTTPError as e:
             status, msg = "error", f"Error de red: {type(e).__name__}"

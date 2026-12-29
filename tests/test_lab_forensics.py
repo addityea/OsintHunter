@@ -7,12 +7,27 @@ import zipfile
 os.environ.setdefault("OSINT_DATA_DIR", tempfile.mkdtemp(prefix="osint_lab_test_"))
 
 from PIL import Image, ImageDraw
+
 from app.db import db
+from app.forensics_doc import (
+    diff_documents,
+    inspect_document_forensics,
+    stylometry_analyze,
+)
 from app.forensics_img import analyze_image_forensics
-from app.forensics_doc import diff_documents, inspect_document_forensics, stylometry_analyze
 from app.geoint import chronolocate_solar, chronolocate_year_dates, solar_position
-from app.intel_advanced import analyze_copresence, analyze_financial_csv, evaluate_ach, find_fuzzy_duplicates
-from app.opsec import decrypt_case_vault, encrypt_case_vault, export_redacted_case, scan_case_with_rules
+from app.intel_advanced import (
+    analyze_copresence,
+    analyze_financial_csv,
+    evaluate_ach,
+    find_fuzzy_duplicates,
+)
+from app.opsec import (
+    decrypt_case_vault,
+    encrypt_case_vault,
+    export_redacted_case,
+    scan_case_with_rules,
+)
 
 
 class LabForensicsTests(unittest.TestCase):
@@ -44,8 +59,8 @@ class LabForensicsTests(unittest.TestCase):
         self.assertEqual(res2["provenance"]["ai_markers"], [])
 
     def test_yaml_plugins_registered(self):
-        from app.modules.yaml_plugins import load_yaml_plugins
         from app.modules.base import REGISTRY
+        from app.modules.yaml_plugins import load_yaml_plugins
 
         load_yaml_plugins()
         for name in ("keybase_profile", "gitlab_profile", "bluesky_profile"):
@@ -182,8 +197,8 @@ class LabForensicsTests(unittest.TestCase):
         db.delete_opsec_rule(rule["id"])
 
     def test_carbon_id_decoder_and_dossier(self):
-        from app.forensics_ids import decode_forensic_id
         from app.dossier import build_case_dossier
+        from app.forensics_ids import decode_forensic_id
 
         # Discord Snowflake -> 2016-04-30
         d1 = decode_forensic_id("175928847299117063")

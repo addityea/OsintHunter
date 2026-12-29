@@ -12,7 +12,7 @@ import httpx
 from ..config import DATA_DIR
 from .base import Module, Skip, register
 
-DISCORD_INVITE = re.compile(r"^https?://(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/([A-Za-z0-9\-]{2,32})/?$", re.I)
+DISCORD_INVITE = re.compile(r"^https?://(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/([A-Za-z0-9\-]{2,32})/?$", re.IGNORECASE)
 DISCORD_EPOCH_MS = 1420070400000
 
 
@@ -139,7 +139,7 @@ class Geocode(Module):
 
 
 # Flickr sólo deja consultar fotos públicas sin clave a través del feed, y el feed pide el ID interno (NSID)
-FLICKR_NSID = re.compile(r"(?:flickr\.com/(?:photos|people)/)?(\d{5,12}@N\d{2})\b", re.I)
+FLICKR_NSID = re.compile(r"(?:flickr\.com/(?:photos|people)/)?(\d{5,12}@N\d{2})\b", re.IGNORECASE)
 
 
 @register
@@ -164,7 +164,7 @@ class FlickrGeo(Module):
             return
         xml = r.text
         owner = re.search(r"<title>Uploads from ([^<]+)</title>", xml)
-        items = re.findall(r"<item>(.*?)</item>", xml, re.S)
+        items = re.findall(r"<item>(.*?)</item>", xml, re.DOTALL)
         clusters: dict[tuple[float, float], dict] = {}
         taken = []
         for it in items:
@@ -201,16 +201,16 @@ class FlickrGeo(Module):
 
 # ---------------------------------------------------------------- perfil público de cuentas sin datos
 
-META_TAG = re.compile(r"<meta\b[^>]*>", re.I)
-META_KEY = re.compile(r'(?:property|name)\s*=\s*["\']((?:og|twitter):(?:title|description|image))["\']', re.I)
-META_VAL = re.compile(r'content\s*=\s*"([^"]*)"|content\s*=\s*\'([^\']*)\'', re.I)
-TITLE_TAG = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
+META_TAG = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
+META_KEY = re.compile(r'(?:property|name)\s*=\s*["\']((?:og|twitter):(?:title|description|image))["\']', re.IGNORECASE)
+META_VAL = re.compile(r'content\s*=\s*"([^"]*)"|content\s*=\s*\'([^\']*)\'', re.IGNORECASE)
+TITLE_TAG = re.compile(r"<title[^>]*>(.*?)</title>", re.DOTALL | re.IGNORECASE)
 WALL_TITLES = re.compile(r"just a moment|client challenge|attention required|access denied|captcha|log ?in|sign ?in|sign ?up|"
-                         r"iniciar sesi[oó]n|reg[ií]strate|not found|no encontrad|page not|404|error", re.I)
+                         r"iniciar sesi[oó]n|reg[ií]strate|not found|no encontrad|page not|404|error", re.IGNORECASE)
 GENERIC_IMAGE = re.compile(r"default|placeholder|logo|/static/|og[-_]?image|web-capture|share|banner|-og-|_og_|"
-                           r"opengraph|social[-_]?(?:card|preview)|favicon|sprite|brand", re.I)
+                           r"opengraph|social[-_]?(?:card|preview)|favicon|sprite|brand", re.IGNORECASE)
 GENERIC_WORDS = re.compile(r"\b(live|stream|profile|perfil|photos|videos|watch|home|official|user|usuario|page|"
-                           r"p[aá]gina|account|cuenta|channel|canal|games?)\b", re.I)
+                           r"p[aá]gina|account|cuenta|channel|canal|games?)\b", re.IGNORECASE)
 NO_PAGE_PLATFORMS = {"Facebook", "LinkedIn", "Instagram", "TikTok", "X/Twitter", "Pinterest"}
 _home_cache: dict[str, dict] = {}
 
@@ -291,7 +291,7 @@ class AccountPage(Module):
             raise Skip(f"La página no deja leer el perfil sin navegador (respuesta {r.status_code})")
         home = await _home(ctx.http, url)
         host = (urlparse(str(r.url)).hostname or "").removeprefix("www.")
-        same = lambda k: meta.get(k) and meta.get(k) == home.get(k)  # noqa: E731
+        same = lambda k: meta.get(k) and meta.get(k) == home.get(k)
         name = None
         for t in (meta["title"], meta.get("og:title"), meta.get("twitter:title")):
             if t and t != home.get("title") and t != home.get("og:title"):

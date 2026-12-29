@@ -15,7 +15,7 @@ def _vcard(entity: dict) -> dict:
             val = item[3]
             if item[0] == "adr" and isinstance(val, list):
                 val = ", ".join(str(x) for x in val if x)
-            if val and not re.search(r"redacted|privacy|withheld|not disclosed", str(val), re.I):
+            if val and not re.search(r"redacted|privacy|withheld|not disclosed", str(val), re.IGNORECASE):
                 out[item[0]] = val
     return out
 
@@ -75,7 +75,7 @@ class DnsRecords(Module):
             ctx.add("domain", ns.rstrip("."), {"Rol": "Servidor DNS"}, rel="NS", pivot=False)
         verified = []
         for txt in results["TXT"]:
-            m = re.match(r"^([a-z0-9\-_]+)-(?:site-)?verification=", txt, re.I)
+            m = re.match(r"^([a-z0-9\-_]+)-(?:site-)?verification=", txt, re.IGNORECASE)
             if m:
                 verified.append(m.group(1))
             for inc in re.findall(r"include:([^\s]+)", txt):
@@ -210,7 +210,7 @@ class Wayback(Module):
         if st != 200 or not isinstance(rows, list) or len(rows) < 2:
             return
         stamps = [r[0] for r in rows[1:]]
-        fmt = lambda s: f"{s[:4]}-{s[4:6]}-{s[6:8]}"  # noqa: E731
+        fmt = lambda s: f"{s[:4]}-{s[4:6]}-{s[6:8]}"
         ctx.enrich({
             "Wayback: primera captura": fmt(stamps[0]),
             "Wayback: última captura": fmt(stamps[-1]),

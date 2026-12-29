@@ -82,7 +82,7 @@ class WatchlistManager:
                 log.debug("Watchlist loop error: %s", exc)
             try:
                 await asyncio.wait_for(self._stop.wait(), timeout=60.0)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
 
     async def run_now(self, case_id: int) -> dict[str, Any]:

@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import base64
 import codecs
 import re
 from urllib.parse import quote, urljoin, urlparse
 
 from ..util import social_from_url
 from .base import Module, Skip, register
-
 
 # ---------------------------------------------------------------------------
 # 1. Agregadores de enlaces (Linktree, Beacons, Carrd, Bio.link, Bento, etc.)
@@ -46,7 +44,7 @@ class LinkAggregators(Module):
             ctx.message = f"Agregador respondió {r.status_code}"
             return
 
-        links = set(re.findall(r'href=["\'](https?://[^"\'\s<>]+)["\']', r.text, re.I))
+        links = set(re.findall(r'href=["\'](https?://[^"\'\s<>]+)["\']', r.text, re.IGNORECASE))
         added = 0
         for link in sorted(links):
             lhost = (urlparse(link).hostname or "").lower()
@@ -276,11 +274,7 @@ class DevProfiles(Module):
                 st, data = await ctx.get_json(api_url)
                 ok = False
                 if st == 200 and data:
-                    if plat == "NPM" and isinstance(data, dict) and data.get("total", 0) > 0:
-                        ok = True
-                    elif plat == "GitHub Gists" and isinstance(data, list) and len(data) > 0:
-                        ok = True
-                    elif plat in ("Crates.io", "Hugging Face") and isinstance(data, dict):
+                    if plat == "NPM" and isinstance(data, dict) and data.get("total", 0) > 0 or plat == "GitHub Gists" and isinstance(data, list) and len(data) > 0 or plat in ("Crates.io", "Hugging Face") and isinstance(data, dict):
                         ok = True
                 if ok:
                     ctx.add("account", f"{plat}: {u}", {"Plataforma": plat, "url": prof_url, "_links": [[plat, prof_url]]}, rel="perfil")
@@ -323,8 +317,8 @@ class ChileExtra(Module):
             ["Mercado Público", f"https://www.mercadopublico.cl/Portal/Modules/Site/Search/Search.aspx?q={q}"],
             ["InfoLobby", f"https://www.infolobby.cl/Busqueda?q={q}"],
             ["Diario Oficial", f"https://www.diariooficial.interior.gob.cl/busqueda/?q={q}"],
-            ["INAPI Marcas", f"https://ion.inapi.cl/Marca/BuscarMarca.aspx"],
-            ["Poder Judicial", f"https://oficinajudicialvirtual.pjud.cl/"],
+            ["INAPI Marcas", "https://ion.inapi.cl/Marca/BuscarMarca.aspx"],
+            ["Poder Judicial", "https://oficinajudicialvirtual.pjud.cl/"],
         ]
         ctx.enrich({"_links": links})
         ctx.message = f"{len(links)} enlaces chilenos añadidos"
@@ -449,7 +443,7 @@ class AhmiaOnion(Module):
         if r.status_code != 200:
             ctx.message = f"Ahmia respondió {r.status_code}"
             return
-        onions = sorted(set(re.findall(r"[a-z2-7]{16,56}\.onion", r.text, re.I)))[:10]
+        onions = sorted(set(re.findall(r"[a-z2-7]{16,56}\.onion", r.text, re.IGNORECASE)))[:10]
         for o in onions:
             ctx.add("domain", o, {"Red": "Tor .onion"}, rel="mencionado en Tor", pivot=False)
         ctx.message = f"{len(onions)} dominios .onion encontrados"

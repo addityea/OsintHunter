@@ -1,4 +1,21 @@
+from . import (  # noqa: F401  (registran módulos)
+    chile,
+    chile_data,
+    deep,
+    documents,
+    domain,
+    email,
+    enrich,
+    extra_free,
+    ip,
+    misc,
+    people,
+    phone,
+    username,
+    web,
+    websearch,
+    yaml_plugins,
+)
 from .base import REGISTRY, Module, Skip, register
-from . import username, email, phone, domain, ip, web, misc, enrich, deep, documents, people, websearch, chile, chile_data, extra_free, yaml_plugins  # noqa: F401,E402  (registran módulos)
 
 __all__ = ["REGISTRY", "Module", "Skip", "register"]

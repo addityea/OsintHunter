@@ -15,7 +15,6 @@ from .analysis import score_identities
 from .config import WEB_DIR, settings
 from .db import db
 from .engine import engine
-from .exif import analyze_image
 from .models import ENTITY_TYPES, detect_type
 from .modules import REGISTRY
 from .modules.username import PROFILE_URLS as MANUAL_PROFILE_URLS
@@ -336,7 +335,7 @@ async def upload_image(case_id: int, file: UploadFile = File(...)):
     from .ingest import ingest_file
     try:
         res = ingest_file(case_id, file.filename or "imagen.png", data)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         raise HTTPException(400, f"No se pudo leer la imagen: {e}") from e
     inner = res.get("result") or {}
     img = inner.get("entity") or (db.get_entity(case_id, inner["entity_id"]) if inner.get("entity_id") else None)
@@ -524,6 +523,7 @@ class ImageHitsIn(BaseModel):
 @app.get("/api/cases/{case_id}/image-file/{sha256}")
 def get_case_image_file(case_id: int, sha256: str):
     from fastapi.responses import FileResponse
+
     from .image_search import find_case_image_file
     _case(case_id)
     p = find_case_image_file(case_id, sha256)
@@ -747,10 +747,12 @@ async def ai_ner_ep(case_id: int, body: AiNerIn):
 @app.post("/api/cases/{case_id}/transcribe")
 async def transcribe_ep(case_id: int, file: UploadFile = File(...)):
     _case(case_id)
-    import os, tempfile
+    import os
+    import tempfile
     from pathlib import Path
-    from .local_ai import transcribe_media
+
     from .ingest import _extract_iocs
+    from .local_ai import transcribe_media
 
     data = await file.read()
     with tempfile.NamedTemporaryFile(suffix=Path(file.filename or "audio.mp3").suffix, delete=False) as tf:

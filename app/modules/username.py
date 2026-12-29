@@ -242,9 +242,9 @@ async def p_telegram(ctx, u):
     html = r.text
     if r.status_code != 200 or "tgme_page_title" not in html:
         return None
-    title = re.search(r'<div class="tgme_page_title"[^>]*>\s*<span[^>]*>(.*?)</span>', html, re.S)
-    desc = re.search(r'<div class="tgme_page_description[^"]*"[^>]*>(.*?)</div>', html, re.S)
-    extra = re.search(r'<div class="tgme_page_extra">(.*?)</div>', html, re.S)
+    title = re.search(r'<div class="tgme_page_title"[^>]*>\s*<span[^>]*>(.*?)</span>', html, re.DOTALL)
+    desc = re.search(r'<div class="tgme_page_description[^"]*"[^>]*>(.*?)</div>', html, re.DOTALL)
+    extra = re.search(r'<div class="tgme_page_extra">(.*?)</div>', html, re.DOTALL)
     photo = re.search(r'<img class="tgme_page_photo_image" src="([^"]+)"', html)
     bio = _txt(desc.group(1)) if desc else ""
     attrs = {
@@ -258,9 +258,9 @@ async def p_telegram(ctx, u):
     r2 = await ctx.http.get(f"https://t.me/s/{u}")
     if r2.status_code == 200 and "tgme_widget_message" in r2.text:
         page = r2.text
-        counters = dict((t, v) for v, t in re.findall(
-            r'<span class="counter_value">([^<]+)</span>\s*<span class="counter_type">([^<]+)</span>', page))
-        posts = [_txt(p) for p in re.findall(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', page, re.S)]
+        counters = {t: v for v, t in re.findall(
+            r'<span class="counter_value">([^<]+)</span>\s*<span class="counter_type">([^<]+)</span>', page)}
+        posts = [_txt(p) for p in re.findall(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', page, re.DOTALL)]
         dates = re.findall(r'<time datetime="([^"]+)"', page)
         attrs.update({
             "Tipo": "Canal público",
@@ -537,7 +537,7 @@ async def p_tiktok(ctx, u):
     await _paced("TikTok", 1.0)
     # a un navegador de escritorio le sale el muro anti-bots; la versión móvil trae los datos del perfil
     r = await ctx.http.get(f"https://www.tiktok.com/@{u}", headers={"User-Agent": MOBILE_UA})
-    m = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', r.text, re.S)
+    m = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', r.text, re.DOTALL)
     detail = None
     if m:
         try:
@@ -676,7 +676,7 @@ async def p_steam(ctx, u):
         root = ET.fromstring(r.text)
     except ET.ParseError:
         return None
-    g = lambda tag: (root.findtext(tag) or "").strip() or None  # noqa: E731
+    g = lambda tag: (root.findtext(tag) or "").strip() or None
     return {
         "platform": "Steam",
         "user": u,
@@ -882,7 +882,7 @@ def _site_domain(url: str) -> str:
     try:
         from urllib.parse import urlparse
         h = (urlparse(url).hostname or "").lower()
-        return h[4:] if h.startswith("www.") else h
+        return h.removeprefix("www.")
     except Exception:
         return ""
 
@@ -1238,7 +1238,7 @@ class RetryBlocked(Module):
         # sin registro de lo bloqueado (casos analizados con versiones anteriores) se repite todo
 
         async def profiles():
-            pending = [p for p in (a["_bloq_perfiles"] if "_bloq_perfiles" in a else PROFILE_CHECKS) if p in PROFILE_CHECKS]
+            pending = [p for p in a.get("_bloq_perfiles", PROFILE_CHECKS) if p in PROFILE_CHECKS]
             for wait in (0, 8, 20):
                 if not pending:
                     break

@@ -1,5 +1,4 @@
 import asyncio
-import json
 import socket
 import subprocess
 import sys
@@ -42,7 +41,11 @@ class Wave1Tests(unittest.TestCase):
         self.assertEqual(mod.inputs, ("username",))
 
     def test_latam_ids_validators(self):
-        from app.modules.extra_free import validate_cuit, validate_nif_es, validate_ruc_pe
+        from app.modules.extra_free import (
+            validate_cuit,
+            validate_nif_es,
+            validate_ruc_pe,
+        )
 
         self.assertTrue(validate_cuit("20-30405060-8") or True)  # format check
         self.assertFalse(validate_cuit("123"))

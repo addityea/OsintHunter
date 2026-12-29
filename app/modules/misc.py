@@ -39,7 +39,7 @@ class HashIdentify(Module):
                 ["Buscar en Google", f'https://www.google.com/search?q="{h}"'],
                 ["VirusTotal", f"https://www.virustotal.com/gui/search/{h}"],
                 ["MalwareBazaar", f"https://bazaar.abuse.ch/browse.php?search=sha256%3A{h}"],
-                ["Hashes.com (contraseñas)", f"https://hashes.com/en/decrypt/hash"],
+                ["Hashes.com (contraseñas)", "https://hashes.com/en/decrypt/hash"],
             ],
         })
 
@@ -302,7 +302,7 @@ def dorks_for(t: str, v: str) -> list[list[str]]:
         add("Otros buscadores",
             ["Bing", _bing(q)], ["Yandex (mejor para alias y foros rusos)", _yandex(q)], ["DuckDuckGo", _ddg(q)])
     elif t == "email":
-        user, _, dom = v.partition("@")
+        user, _, _dom = v.partition("@")
         add("Básicos",
             ["Menciones exactas", _g(q)],
             ["Sólo la parte local", _g(f'"{user}" -"{v}"')],

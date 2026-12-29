@@ -29,10 +29,10 @@ AUTO_PIVOT_TYPES = {"username", "email", "phone", "domain", "ip", "crypto", "rut
 _RUT = re.compile(r"^\d{1,2}(?:\.\d{3}){2}-?[\dkK]$|^\d{7,8}-[\dkK]$")
 _PLATE_SEP = re.compile(r"^[A-Za-z]{2}[\s.\-·•][A-Za-z]{2}[\s.\-·•]?\d{2}$|^[A-Za-z]{2,4}[\s.\-·•]\d{2,4}$")
 
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", re.I)
-_DOMAIN = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", re.I)
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", re.IGNORECASE)
+_DOMAIN = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", re.IGNORECASE)
 _PHONE = re.compile(r"^\+?[\d\s().\-]{7,22}$")
-_HEX = re.compile(r"^[a-f0-9]+$", re.I)
+_HEX = re.compile(r"^[a-f0-9]+$", re.IGNORECASE)
 
 CRYPTO_PATTERNS = {
     "btc": re.compile(r"^(?:bc1[ac-hj-np-z02-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$"),
@@ -53,7 +53,7 @@ def crypto_chain(value: str) -> str | None:
 
 def detect_type(value: str) -> str:
     v = value.strip()
-    if re.match(r"^https?://", v, re.I):
+    if re.match(r"^https?://", v, re.IGNORECASE):
         return "url"
     if _EMAIL.match(v):
         return "email"
@@ -74,7 +74,7 @@ def detect_type(value: str) -> str:
     if plate_kind(v) and (_PLATE_SEP.match(v) or (v.isupper() and re.fullmatch(r"[A-Z]{4}\d{2}|[A-Z]{2}\d{4}", v))):
         return "plate"
     digits = re.sub(r"\D", "", v)
-    if _PHONE.match(v) and 7 <= len(digits) <= 15 and (v.startswith("+") or not re.search(r"[a-z]", v, re.I)):
+    if _PHONE.match(v) and 7 <= len(digits) <= 15 and (v.startswith("+") or not re.search(r"[a-z]", v, re.IGNORECASE)):
         return "phone"
     if _DOMAIN.match(v):
         return "domain"

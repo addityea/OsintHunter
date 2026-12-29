@@ -191,14 +191,14 @@ def _compile_rule(rule: dict[str, Any]):
     pat = rule["pattern"]
     kind = rule.get("kind", "regex")
     if kind == "keyword":
-        return re.compile(re.escape(pat), re.I)
+        return re.compile(re.escape(pat), re.IGNORECASE)
     if kind == "list":
         terms = [t.strip() for t in re.split(r"[\n,;]+", pat) if t.strip()]
         if not terms:
             return None
-        return re.compile("|".join(re.escape(t) for t in terms), re.I)
+        return re.compile("|".join(re.escape(t) for t in terms), re.IGNORECASE)
     try:
-        return re.compile(pat, re.I)
+        return re.compile(pat, re.IGNORECASE)
     except re.error:
         return None
 

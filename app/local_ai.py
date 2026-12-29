@@ -195,7 +195,7 @@ async def ai_suggest(case_id: int) -> dict[str, Any]:
 
 OBF_EMAIL_RE = re.compile(
     r"([a-zA-Z0-9._%+\-]+)\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\s+at\s+)\s*([a-zA-Z0-9.\-]+)\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\.)\s*([a-zA-Z]{2,})",
-    re.I,
+    re.IGNORECASE,
 )
 
 

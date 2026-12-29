@@ -8,22 +8,22 @@ import dns.resolver
 import dns.reversename
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,24}")
-URL_RE = re.compile(r"https?://[^\s\"'<>()\[\]{}]+", re.I)
+URL_RE = re.compile(r"https?://[^\s\"'<>()\[\]{}]+", re.IGNORECASE)
 _IGNORED_EMAIL_SUFFIX = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".css", ".js")
 
 SOCIAL_PATTERNS: list[tuple[str, re.Pattern]] = [
-    ("X/Twitter", re.compile(r"^https?://(?:www\.|mobile\.)?(?:twitter|x)\.com/(?!share|intent|home|search|hashtag|i/|privacy|tos)([A-Za-z0-9_]{1,15})/?$", re.I)),
-    ("Instagram", re.compile(r"^https?://(?:www\.)?instagram\.com/(?!p/|reel/|explore/|accounts/)([A-Za-z0-9_.]{1,30})/?$", re.I)),
-    ("Facebook", re.compile(r"^https?://(?:www\.|m\.|es-la\.)?facebook\.com/(?!sharer|share|dialog|plugins|tr\b|groups/|events/|pages/)([A-Za-z0-9.\-]{2,50})/?$", re.I)),
-    ("LinkedIn", re.compile(r"^https?://(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company)/([A-Za-z0-9\-_%]{2,100})/?$", re.I)),
-    ("GitHub", re.compile(r"^https?://(?:www\.)?github\.com/(?!sponsors|orgs|features|about|login|topics|marketplace)([A-Za-z0-9\-]{1,39})/?$", re.I)),
-    ("YouTube", re.compile(r"^https?://(?:www\.)?youtube\.com/@([A-Za-z0-9_\-.]{2,100})/?$", re.I)),
-    ("TikTok", re.compile(r"^https?://(?:www\.)?tiktok\.com/@([A-Za-z0-9_.]{2,24})/?$", re.I)),
-    ("Telegram", re.compile(r"^https?://(?:t\.me|telegram\.me)/(?!share|joinchat|s/|\+)([A-Za-z0-9_]{5,32})/?$", re.I)),
-    ("Twitch", re.compile(r"^https?://(?:www\.)?twitch\.tv/([A-Za-z0-9_]{3,25})/?$", re.I)),
-    ("Reddit", re.compile(r"^https?://(?:www\.|old\.)?reddit\.com/(?:u|user)/([A-Za-z0-9_\-]{3,20})/?$", re.I)),
-    ("Bluesky", re.compile(r"^https?://bsky\.app/profile/([A-Za-z0-9.\-]{3,100})/?$", re.I)),
-    ("Threads", re.compile(r"^https?://(?:www\.)?threads\.net/@([A-Za-z0-9_.]{1,30})/?$", re.I)),
+    ("X/Twitter", re.compile(r"^https?://(?:www\.|mobile\.)?(?:twitter|x)\.com/(?!share|intent|home|search|hashtag|i/|privacy|tos)([A-Za-z0-9_]{1,15})/?$", re.IGNORECASE)),
+    ("Instagram", re.compile(r"^https?://(?:www\.)?instagram\.com/(?!p/|reel/|explore/|accounts/)([A-Za-z0-9_.]{1,30})/?$", re.IGNORECASE)),
+    ("Facebook", re.compile(r"^https?://(?:www\.|m\.|es-la\.)?facebook\.com/(?!sharer|share|dialog|plugins|tr\b|groups/|events/|pages/)([A-Za-z0-9.\-]{2,50})/?$", re.IGNORECASE)),
+    ("LinkedIn", re.compile(r"^https?://(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company)/([A-Za-z0-9\-_%]{2,100})/?$", re.IGNORECASE)),
+    ("GitHub", re.compile(r"^https?://(?:www\.)?github\.com/(?!sponsors|orgs|features|about|login|topics|marketplace)([A-Za-z0-9\-]{1,39})/?$", re.IGNORECASE)),
+    ("YouTube", re.compile(r"^https?://(?:www\.)?youtube\.com/@([A-Za-z0-9_\-.]{2,100})/?$", re.IGNORECASE)),
+    ("TikTok", re.compile(r"^https?://(?:www\.)?tiktok\.com/@([A-Za-z0-9_.]{2,24})/?$", re.IGNORECASE)),
+    ("Telegram", re.compile(r"^https?://(?:t\.me|telegram\.me)/(?!share|joinchat|s/|\+)([A-Za-z0-9_]{5,32})/?$", re.IGNORECASE)),
+    ("Twitch", re.compile(r"^https?://(?:www\.)?twitch\.tv/([A-Za-z0-9_]{3,25})/?$", re.IGNORECASE)),
+    ("Reddit", re.compile(r"^https?://(?:www\.|old\.)?reddit\.com/(?:u|user)/([A-Za-z0-9_\-]{3,20})/?$", re.IGNORECASE)),
+    ("Bluesky", re.compile(r"^https?://bsky\.app/profile/([A-Za-z0-9.\-]{3,100})/?$", re.IGNORECASE)),
+    ("Threads", re.compile(r"^https?://(?:www\.)?threads\.net/@([A-Za-z0-9_.]{1,30})/?$", re.IGNORECASE)),
 ]
 
 
@@ -48,15 +48,15 @@ def clean_emails(text: str) -> list[str]:
 
 def _meta(html: str, name: str) -> str | None:
     m = re.search(
-        rf'<meta[^>]+(?:name|property)=["\']{re.escape(name)}["\'][^>]*content=["\']([^"\']*)["\']', html, re.I
-    ) or re.search(rf'<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:name|property)=["\']{re.escape(name)}["\']', html, re.I)
+        rf'<meta[^>]+(?:name|property)=["\']{re.escape(name)}["\'][^>]*content=["\']([^"\']*)["\']', html, re.IGNORECASE
+    ) or re.search(rf'<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:name|property)=["\']{re.escape(name)}["\']', html, re.IGNORECASE)
     return htmllib.unescape(m.group(1)).strip() if m else None
 
 
 def parse_page(html: str, base_url: str) -> dict:
     """Extrae título, metadatos, emails, redes sociales y enlaces externos de un HTML."""
-    title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
-    hrefs = re.findall(r'href=["\']([^"\']+)["\']', html, re.I)
+    title = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+    hrefs = re.findall(r'href=["\']([^"\']+)["\']', html, re.IGNORECASE)
     links = []
     for h in hrefs:
         h = htmllib.unescape(h)
@@ -65,7 +65,7 @@ def parse_page(html: str, base_url: str) -> dict:
         full = urljoin(base_url, h)
         if full.startswith("http") and full not in links:
             links.append(full)
-    mailtos = [htmllib.unescape(m).split("?")[0] for m in re.findall(r'mailto:([^"\'>\s]+)', html, re.I)]
+    mailtos = [htmllib.unescape(m).split("?")[0] for m in re.findall(r'mailto:([^"\'>\s]+)', html, re.IGNORECASE)]
     socials = []
     for l in links:
         s = social_from_url(l)
@@ -74,7 +74,7 @@ def parse_page(html: str, base_url: str) -> dict:
     base_host = urlparse(base_url).hostname or ""
     from .modules.chile import find_ruts
 
-    text = htmllib.unescape(re.sub(r"<script.*?</script>|<style.*?</style>", " ", html, flags=re.S | re.I))
+    text = htmllib.unescape(re.sub(r"<script.*?</script>|<style.*?</style>", " ", html, flags=re.DOTALL | re.IGNORECASE))
     text = re.sub(r"<[^>]+>", " ", text)
     return {
         "ruts": find_ruts(text, limit=20),

@@ -166,7 +166,7 @@ class PlateInfo(Module):
 
 # ---------------------------------------------------------------- NIC Chile
 
-NIC_FIELD = re.compile(r"<b>\s*([^<:]+?)\s*:\s*</b>\s*</div>\s*<div[^>]*>(.*?)</div>", re.S | re.I)
+NIC_FIELD = re.compile(r"<b>\s*([^<:]+?)\s*:\s*</b>\s*</div>\s*<div[^>]*>(.*?)</div>", re.DOTALL | re.IGNORECASE)
 
 
 def _nic_text(s: str) -> str:
@@ -206,7 +206,7 @@ class NicChile(Module):
             ctx.message = "El dominio no está inscrito en NIC Chile" if "no existe" in r.text.lower() or "disponible" in r.text.lower() else "NIC Chile no devolvió titular"
             return
         holder = clean_holder(fields["Titular"][0])
-        first = lambda k: (fields.get(k) or [None])[0]  # noqa: E731
+        first = lambda k: (fields.get(k) or [None])[0]
         ctx.enrich({
             "Titular (NIC Chile)": holder,
             "Agente registrador": first("Agente Registrador"),

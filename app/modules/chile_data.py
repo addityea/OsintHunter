@@ -421,7 +421,7 @@ class TesisLatam(Module):
         variants = name_variants(name)[:2]
         records = {}
         for q in [name] + variants:
-            st, d = await ctx.get_json("https://buscador.lareferencia.info/api/v1/search", params={
+            _st, d = await ctx.get_json("https://buscador.lareferencia.info/api/v1/search", params={
                 "lookfor": q, "type": "Author", "limit": 40,
                 "field[]": ["id", "title", "primaryAuthors", "secondaryAuthors", "formats", "publicationDates", "urls",
                             "institutions", "subjects", "rawData"]}, headers=UA, timeout=40)
@@ -452,7 +452,7 @@ class TesisLatam(Module):
         if not exact and not partial:
             ctx.message = "Sin tesis ni publicaciones con ese nombre"
             return
-        line = lambda it: f"{it['title']} · {it['kind']} · {it['inst'] or ''} ({it['year'] or 's/f'})"  # noqa: E731
+        line = lambda it: f"{it['title']} · {it['kind']} · {it['inst'] or ''} ({it['year'] or 's/f'})"
         theses = [it for it in exact if it["kind"].startswith("Tesis") and it["url"]]
         for it in theses[:15]:
             ctx.add("url", it["url"], {

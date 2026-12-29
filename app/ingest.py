@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 from .db import db
-from .exif import analyze_image
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
 URL_RE = re.compile(r"https?://[^\s<>\"'\]\)]+")

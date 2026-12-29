@@ -6,8 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-from .db import db
 from .datasets import query_datasets
+from .db import db
 from .exports import export_case_format
 from .models import detect_type
 

@@ -305,7 +305,7 @@ def analyze_financial_csv(
 
 # ------------------------------------------------------------------ Resolución Difusa (Fuzzy Entity Resolution)
 
-LEGAL_SUFFIX_RE = re.compile(r"\b(spa|ltda|limitada|s\.?a\.?|e\.?i\.?r\.?l\.?|inc|llc|corp|s\.?r\.?l\.?|cia)\b", re.I)
+LEGAL_SUFFIX_RE = re.compile(r"\b(spa|ltda|limitada|s\.?a\.?|e\.?i\.?r\.?l\.?|inc|llc|corp|s\.?r\.?l\.?|cia)\b", re.IGNORECASE)
 
 
 def _norm_fuzzy(s: str) -> str:

@@ -75,9 +75,9 @@ async def _brave(http, q, gl):
             for x in (r.json().get("web") or {}).get("results") or []]
 
 
-DDG_LINK = re.compile(r'<a\b([^>]*class="result__a"[^>]*)>(.*?)</a>', re.S)
+DDG_LINK = re.compile(r'<a\b([^>]*class="result__a"[^>]*)>(.*?)</a>', re.DOTALL)
 DDG_HREF = re.compile(r'href="([^"]+)"')
-DDG_SNIPPET = re.compile(r'class="result__snippet"[^>]*>(.*?)</(?:a|td|div)>', re.S)
+DDG_SNIPPET = re.compile(r'class="result__snippet"[^>]*>(.*?)</(?:a|td|div)>', re.DOTALL)
 
 
 async def _ddg(http, q, kl):
@@ -108,8 +108,8 @@ def parse_ddg(page: str) -> list[tuple[str, str, str]]:
     return out
 
 
-LITE_LINK = re.compile(r"<a\b[^>]*href=\"([^\"]+)\"[^>]*class='result-link'[^>]*>(.*?)</a>", re.S)
-LITE_SNIPPET = re.compile(r"<td class='result-snippet'>(.*?)</td>", re.S)
+LITE_LINK = re.compile(r"<a\b[^>]*href=\"([^\"]+)\"[^>]*class='result-link'[^>]*>(.*?)</a>", re.DOTALL)
+LITE_SNIPPET = re.compile(r"<td class='result-snippet'>(.*?)</td>", re.DOTALL)
 
 
 async def _ddg_lite(http, q, kl):
@@ -134,9 +134,9 @@ def parse_ddg_lite(page: str) -> list[tuple[str, str, str]]:
     return out
 
 
-BING_ITEM = re.compile(r'<li class="b_algo"(.*?)</li>', re.S)
-BING_TITLE = re.compile(r'<h2[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.S)
-BING_SNIPPET = re.compile(r"<p\b[^>]*>(.*?)</p>", re.S)
+BING_ITEM = re.compile(r'<li class="b_algo"(.*?)</li>', re.DOTALL)
+BING_TITLE = re.compile(r'<h2[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.DOTALL)
+BING_SNIPPET = re.compile(r"<p\b[^>]*>(.*?)</p>", re.DOTALL)
 
 
 def _bing_target(href: str) -> str:

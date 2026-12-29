@@ -87,7 +87,7 @@ WMO_CODES_ES: dict[int, str] = {
 def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple[float, float]:
     """Calcula (azimut_deg, elevacion_deg) solar con ecuaciones NOAA. Azimut: 0=N, 90=E, 180=S, 270=O."""
     if dt_utc.tzinfo is not None:
-        dt_utc = dt_utc.astimezone(dt.timezone.utc).replace(tzinfo=None)
+        dt_utc = dt_utc.astimezone(dt.UTC).replace(tzinfo=None)
 
     # Día Juliano
     a = (14 - dt_utc.month) // 12

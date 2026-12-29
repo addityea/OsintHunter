@@ -1,5 +1,4 @@
 import io
-import json
 import tempfile
 import unittest
 import zipfile
@@ -39,7 +38,12 @@ class Wave2Tests(unittest.TestCase):
         self.assertIsNotNone(self.db.get_entity(self.c1, e2["id"]))
 
     def test_graph_intel(self):
-        from app.graph_intel import activity_heatmap, analyze_graph, compare_entities, shortest_path
+        from app.graph_intel import (
+            activity_heatmap,
+            analyze_graph,
+            compare_entities,
+            shortest_path,
+        )
 
         e1, _ = self.db.upsert_entity(self.c1, "person", "Alice W2", {"created_at": "2026-01-15T14:30:00Z"})
         e2, _ = self.db.upsert_entity(self.c1, "username", "alice_u", {"Bio": "Python OSINT developer"})
@@ -66,12 +70,12 @@ class Wave2Tests(unittest.TestCase):
         from app.ingest import ingest_file
 
         eml = (
-            "From: sender@example.com\r\n"
-            "To: receiver@example.com\r\n"
-            "Subject: Test Wave 2\r\n"
-            "Received: from mail.example.com (198.51.100.42)\r\n\r\n"
-            "Contact me at ioc@example.org"
-        ).encode("utf-8")
+            b"From: sender@example.com\r\n"
+            b"To: receiver@example.com\r\n"
+            b"Subject: Test Wave 2\r\n"
+            b"Received: from mail.example.com (198.51.100.42)\r\n\r\n"
+            b"Contact me at ioc@example.org"
+        )
         res_eml = ingest_file(self.c1, "sample.eml", eml)
         self.assertEqual(res_eml["kind"], "eml")
         self.assertIn("198.51.100.42", res_eml["result"]["received_ips"])
@@ -97,7 +101,7 @@ class Wave2Tests(unittest.TestCase):
 
         self.db.upsert_entity(self.c1, "location", "Santiago", {"lat": -33.4489, "lon": -70.6693})
         for fmt in ("csv", "gexf", "kml", "geojson", "stix", "obsidian"):
-            payload, media, fname = export_case_format(self.c1, fmt)
+            payload, _media, fname = export_case_format(self.c1, fmt)
             self.assertGreater(len(payload), 10, f"Empty export for {fmt}")
             self.assertTrue(fname)
 

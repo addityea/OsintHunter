@@ -19,7 +19,7 @@ CASE_EID = "case"
 PHOTO_REL = "misma foto de perfil"
 DEFAULT_AVATAR = re.compile(
     r"default|placeholder|no[-_]?avatar|blank|anonymous|silhouette|/avatar_default|d=mp|d=identicon|sticky/default_profile",
-    re.I,
+    re.IGNORECASE,
 )
 NAME_KEYS = ("Nombre", "Nombre visible", "Nombre real")
 
@@ -298,7 +298,7 @@ def _ai_system() -> str:
 
 
 def _extract_json(text: str) -> dict:
-    text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M)
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.MULTILINE)
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
         raise ValueError("La IA no devolvió JSON")

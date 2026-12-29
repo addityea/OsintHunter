@@ -1,8 +1,8 @@
-from contextlib import contextmanager
 import json
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 
 from .config import DATA_DIR
 from .models import display_label, entity_id, normalize
