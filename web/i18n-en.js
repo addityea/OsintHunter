@@ -1382,6 +1382,8 @@ Object.assign(I18N_EN.text, {
   "Yandex Imágenes (subir / Ctrl+V)": "Yandex Images (upload / Ctrl+V)",
   "🌐 Buscar en internet": "🌐 Search the web",
   "Lun": "Mon", "Mar": "Tue", "Mié": "Wed", "Jue": "Thu", "Vie": "Fri", "Sáb": "Sat", "Dom": "Sun",
+  "Comparar 2 nodos": "Compare 2 nodes",
+  "⚖ Comparar 2 nodos": "⚖ Compare 2 nodes",
 });
 
 I18N.load(I18N_EN);
