@@ -723,6 +723,25 @@ def system_status_ep():
     return local_ai_status()
 
 
+class ShutdownIn(BaseModel):
+    model_only: bool = False
+
+
+@app.post("/api/system/shutdown")
+def shutdown_ep(body: ShutdownIn | None = None):
+    """Stop the local model server, then the app itself (model_only keeps the app up)."""
+    from .local_ai import stop_model_server
+
+    stopped = stop_model_server()
+    if not (body and body.model_only):
+        import os
+        import signal
+        import threading
+
+        threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
+    return {"ok": True, "model_stopped": stopped}
+
+
 @app.post("/api/cases/{case_id}/ai/chat")
 async def ai_chat_ep(case_id: int, body: AiChatIn):
     _case(case_id)

@@ -2098,6 +2098,17 @@ async function openSettings() {
   $("#settingsDlg").showModal();
 }
 $("#settingsBtn").addEventListener("click", openSettings);
+
+$("#shutdownBtn").addEventListener("click", async () => {
+  if (!confirm("Shut down the app and stop the local model? Work already saved stays in your cases.")) return;
+  try {
+    await api("/api/system/shutdown", { method: "POST", body: {} });
+  } catch (e) { /* the server dies mid-response; that is expected */ }
+  const ov = document.createElement("div");
+  ov.className = "dead-overlay";
+  ov.innerHTML = '<div><div class="dead-icon">⏻</div><p>Server stopped. You can close this tab.</p></div>';
+  document.body.appendChild(ov);
+});
 function syncAiPreset() {
   const f = $("#settingsForm");
   const cur = `${f.ai_base_url.value.trim()}|${f.ai_model.value.trim()}`;

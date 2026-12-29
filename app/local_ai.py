@@ -210,6 +210,52 @@ async def ai_ner(case_id: int, apply: bool = False) -> dict[str, Any]:
     return {"obfuscated_emails": found_emails, "applied": apply}
 
 
+def _model_pidfile():
+    from pathlib import Path
+    return Path(__file__).resolve().parent.parent / "data" / "geniex.pid"
+
+
+def model_server_up() -> bool:
+    base = (settings.get("ai_base_url") or "").rstrip("/")
+    if not base:
+        return False
+    try:
+        return httpx.get(f"{base}/models", timeout=1.5).status_code == 200
+    except Exception:
+        return False
+
+
+def stop_model_server() -> bool:
+    """Terminate the local model server started via the launch script (pidfile based)."""
+    import os
+    import signal
+    import time
+
+    pf = _model_pidfile()
+    try:
+        pid = int(pf.read_text().strip())
+    except Exception:
+        return False
+    try:
+        os.kill(pid, signal.SIGTERM)
+        for _ in range(30):
+            time.sleep(0.2)
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+        else:
+            os.kill(pid, signal.SIGKILL)
+        return True
+    except ProcessLookupError:
+        return False
+    finally:
+        try:
+            pf.unlink()
+        except FileNotFoundError:
+            pass
+
+
 def local_ai_status() -> dict[str, Any]:
     ollama_ok = False
     try:
@@ -243,6 +289,7 @@ def local_ai_status() -> dict[str, Any]:
         "duckdb": _has_pkg("duckdb"),
         "curl_cffi": _has_pkg("curl_cffi"),
         "ollama": ollama_ok,
+        "ai_endpoint_up": model_server_up(),
         "tor": tor_ok,
         "cuda": cuda_ok,
     }
