@@ -1,0 +1,16 @@
+name: bluesky_profile
+title: Bluesky Profile (YAML)
+description: API pública de Bluesky (public.api.bsky.app) para handles.
+inputs:
+  - username
+url: "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor={value}"
+method: GET
+json_path: "handle"
+extract:
+  "Display name": "displayName"
+  "Bio": "description"
+  "Followers": "followersCount"
+  "Following": "followsCount"
+  "Created": "createdAt"
+sources:
+  - "bsky.app"

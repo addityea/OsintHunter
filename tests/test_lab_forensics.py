@@ -16,6 +16,42 @@ from app.opsec import decrypt_case_vault, encrypt_case_vault, export_redacted_ca
 
 
 class LabForensicsTests(unittest.TestCase):
+    def test_image_provenance_c2pa_and_ai_markers(self):
+        from PIL import PngImagePlugin
+
+        xmp = (
+            '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+            '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+            '<rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:claim_generator_alt="Firefly Image 3"/>'
+            '</rdf:RDF></x:xmpmeta><?xpacket end="w"?>'
+        )
+        im = Image.new("RGB", (64, 64), (10, 30, 50))
+        buf = io.BytesIO()
+        info = PngImagePlugin.PngInfo()
+        info.add_text("XML:com.adobe.xmp", xmp)
+        info.add_text("openai/parameters", '{"model":"gpt-image-1"}')
+        im.save(buf, "PNG", pnginfo=info)
+        res = analyze_image_forensics(buf.getvalue(), "t.png")
+        self.assertTrue(res["provenance"]["c2pa_present"])
+        self.assertEqual(res["provenance"]["claim_generator"], "Firefly Image 3")
+        self.assertIn("Adobe Firefly", res["provenance"]["ai_markers"])
+        self.assertIn("OpenAI image API", res["provenance"]["ai_markers"])
+
+        clean = io.BytesIO()
+        Image.new("RGB", (64, 64), (10, 30, 50)).save(clean, "PNG")
+        res2 = analyze_image_forensics(clean.getvalue(), "clean.png")
+        self.assertFalse(res2["provenance"]["c2pa_present"])
+        self.assertEqual(res2["provenance"]["ai_markers"], [])
+
+    def test_yaml_plugins_registered(self):
+        from app.modules.yaml_plugins import load_yaml_plugins
+        from app.modules.base import REGISTRY
+
+        load_yaml_plugins()
+        for name in ("keybase_profile", "gitlab_profile", "bluesky_profile"):
+            self.assertIn(name, REGISTRY)
+            self.assertIn("username", REGISTRY[name].inputs)
+
     def test_image_forensics_ela_clone_and_stego(self):
         im = Image.new("RGB", (320, 240), (40, 45, 50))
         d = ImageDraw.Draw(im)

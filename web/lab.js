@@ -222,6 +222,14 @@
             <div class="fmap-card"><b>Clonado (${d.clone.clusters})</b><img src="${d.clone.image}"><div class="muted small">${esc(d.clone.verdict)}</div></div>
             <div class="fmap-card"><b>Gradiente de Luz</b><img src="${d.luminance_gradient}"></div>
           </div>
+          <div class="card" style="margin-top:10px">
+            <div class="card-title">🧬 Origen y Credenciales (C2PA / IA)</div>
+            <table class="attrs">
+              <tr><td>C2PA / Content Credentials</td><td>${d.provenance?.c2pa_present ? `<b class="ok">Presentes</b>` : "No presentes"}</td></tr>
+              ${d.provenance?.claim_generator ? `<tr><td>Generador (claim)</td><td><code>${esc(d.provenance.claim_generator)}</code></td></tr>` : ""}
+              <tr><td>Firmas de generador de IA</td><td>${esc((d.provenance?.ai_markers || []).join(", ") || "Ninguna")}</td></tr>
+            </table>
+          </div>
           <details style="margin-top:10px"><summary>Ver detalles binarios, firmas y esteganografía</summary>
             <table class="attrs" style="margin-top:6px">
               <tr><td>SHA-256</td><td><code>${esc(d.binary.sha256)}</code></td></tr>

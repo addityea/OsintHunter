@@ -1,0 +1,15 @@
+name: gitlab_profile
+title: GitLab Public Profile (YAML)
+description: API pública de GitLab.com para perfiles de desarrollador.
+inputs:
+  - username
+url: "https://gitlab.com/api/v4/users?username={value}"
+method: GET
+json_path: "0.username"
+extract:
+  "Nombre GitLab": "0.name"
+  "Bio": "0.bio"
+  "Web": "0.web_url"
+  "Registro": "0.created_at"
+sources:
+  - "gitlab.com"

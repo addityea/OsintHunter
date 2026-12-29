@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import json
 import math
 import re
 import struct
@@ -325,6 +326,81 @@ def _binary_and_stego(data: bytes, im: Image.Image) -> dict[str, Any]:
     }
 
 
+AI_GENERATOR_SIGNATURES = [
+    (b"ChatGPT", "OpenAI ChatGPT"),
+    (b"openai/parameters", "OpenAI image API"),
+    (b"chatgpt-image", "OpenAI ChatGPT Images"),
+    (b"DALL-E", "OpenAI DALL-E"),
+    (b"Sora", "OpenAI Sora"),
+    (b"Midjourney", "Midjourney"),
+    (b"Stable Diffusion", "Stable Diffusion"),
+    (b"stable-diffusion", "Stable Diffusion"),
+    (b"firefly", "Adobe Firefly"),
+    (b"googleai", "Google AI (Gemini/Imagen)"),
+    (b"GoogleAI", "Google AI (Gemini/Imagen)"),
+    (b"synthid", "Google SynthID"),
+    (b"gemini_", "Google Gemini"),
+    (b"imagen_", "Google Imagen"),
+    (b"kling", "Kling AI"),
+    (b"suno", "Suno AI"),
+    (b"hunyuan", "Tencent Hunyuan"),
+    (b"seedream", "ByteDance Seedream"),
+    (b"grok", "xAI Grok"),
+]
+
+
+def _metadata_text(data: bytes, im: Image.Image) -> str:
+    """Reúne metadatos legibles (XMP, EXIF, tEXt, comentarios) sin tocar los píxeles."""
+    parts: list[str] = []
+    try:
+        xmp = im.getxmp()
+        if xmp:
+            parts.append(json.dumps(xmp, ensure_ascii=False))
+    except Exception:
+        pass
+    try:
+        exif = im.getexif()
+        for tag, val in exif.items():
+            parts.append(f"exif{tag}={val}")
+    except Exception:
+        pass
+    for key, val in (getattr(im, "info", {}) or {}).items():
+        if isinstance(val, str) and len(val) < 40000:
+            parts.append(f"{key}={val}")
+        elif isinstance(val, bytes) and len(val) < 40000:
+            parts.append(f"{key}={val[:40000].decode('utf-8', 'ignore')}")
+    # XMP embebido en el binario (JPEG APP1, WebP XMP chunk, etc.)
+    for m in re.finditer(rb"<\?xpacket[^>]*\?>.*?<\?xpacket[^>]*?>", data[:4_000_000], re.S):
+        parts.append(m.group(0).decode("utf-8", "ignore"))
+    return "\n".join(parts)
+
+
+def _provenance_checks(data: bytes, im: Image.Image) -> dict[str, Any]:
+    """C2PA / Content Credentials + firmas de generadores de IA en metadatos."""
+    meta = _metadata_text(data, im)
+    meta_l = meta.lower()
+    c2pa_xmp = bool(re.search(r"c2pa", meta, re.I))
+    # cajas JUMBF/"c2pa" en el contenedor (JPEG/PNG/AVIF/WebP), no solo en XMP
+    c2pa_raw = bool(re.search(rb"c2pa", data[:6_000_000], re.I))
+    claim_generator = None
+    for pat in (r'claim_generator(?:_alt)?="([^"]{3,90})"',
+                r'"claim_generator(?:_alt)?"\s*:\s*"([^"]{3,90})"'):
+        m = re.search(pat, meta, re.I)
+        if m:
+            claim_generator = m.group(1).strip()
+            break
+    ai_markers = []
+    for needle, label in AI_GENERATOR_SIGNATURES:
+        if needle.decode().lower() in meta_l and label not in ai_markers:
+            ai_markers.append(label)
+    return {
+        "c2pa_present": bool(c2pa_raw or c2pa_xmp or claim_generator),
+        "claim_generator": claim_generator,
+        "ai_markers": sorted(set(ai_markers)),
+        "has_xmp": "xpacket" in meta_l or bool(c2pa_xmp),
+    }
+
+
 def analyze_image_forensics(data: bytes, filename: str = "imagen", ela_quality: int = 90) -> dict[str, Any]:
     im = Image.open(io.BytesIO(data))
     im.seek(0)
@@ -343,6 +419,7 @@ def analyze_image_forensics(data: bytes, filename: str = "imagen", ela_quality: 
     clone = _clone_detection(work)
     grad = _luminance_gradient(work)
     binary = _binary_and_stego(data, im)
+    provenance = _provenance_checks(data, im)
 
     # Resumen global de alertas
     alerts: list[str] = []
@@ -356,6 +433,11 @@ def analyze_image_forensics(data: bytes, filename: str = "imagen", ela_quality: 
     for sw in binary["software_markers"]:
         if any(k in sw for k in ("Photoshop", "GIMP", "Canva", "Photopea", "IA:")):
             alerts.append(f"Firma de edición/generación detectada: {sw}")
+    if provenance["c2pa_present"]:
+        gen = provenance["claim_generator"]
+        alerts.append(f"C2PA / Content Credentials presentes{f' · generador: {gen}' if gen else ' (manifiesto sin generador legible)'}")
+    for mk in provenance["ai_markers"]:
+        alerts.append(f"Metadato de generador de IA: {mk}")
 
     return {
         "filename": filename,
@@ -365,5 +447,6 @@ def analyze_image_forensics(data: bytes, filename: str = "imagen", ela_quality: 
         "clone": clone,
         "luminance_gradient": grad,
         "binary": binary,
+        "provenance": provenance,
         "alerts": alerts,
     }

@@ -1,0 +1,14 @@
+name: keybase_profile
+title: Keybase Profile Lookup (YAML)
+description: Lookup público en Keybase (usuario, fecha de creación de la cuenta).
+inputs:
+  - username
+url: "https://keybase.io/_/api/1.0/user/lookup.json?usernames={value}"
+method: GET
+json_path: "them.0.basics.username"
+extract:
+  "Perfil Keybase": "them.0.basics.username"
+  "Usuario (casado)": "them.0.basics.username_cased"
+  "Cuenta creada": "them.0.basics.ctime"
+sources:
+  - "keybase.io"
