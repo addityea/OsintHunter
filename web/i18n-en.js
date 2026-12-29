@@ -1401,6 +1401,7 @@ Object.assign(I18N_EN.text, {
   "Cuentas probables a revisar ({})": "Likely accounts to review ({})",
   "Pistas abiertas listas para pivotar ({})": "Open leads ready to pivot ({})",
   "▶ Investigar": "▶ Investigate",
+  "Red y Anonimato": "Network & Anonymity",
 });
 
 I18N.load(I18N_EN);
