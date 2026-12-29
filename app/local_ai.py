@@ -130,7 +130,7 @@ async def ai_chat(case_id: int, message: str, history: list[dict] | None = None)
     msgs.append({"role": "user", "content": message})
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=120.0) as client:
             r = await client.post(
                 f"{base}/chat/completions",
                 headers=headers,
