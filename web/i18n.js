@@ -123,6 +123,11 @@ const I18N = (() => {
     document.documentElement.lang = "en";
     document.title = tr(document.title);
     translateTree(document.body);
+    // safety net: app.js may re-render after the initial walk; translateTree is idempotent
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => translateTree(document.body));
+    }
+    window.addEventListener("load", () => translateTree(document.body));
     new MutationObserver((muts) => {
       for (const m of muts) {
         if (m.type === "childList") m.addedNodes.forEach(translateNode);
