@@ -4,6 +4,11 @@
 set -e
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
+# Where the DSP (Hexagon) side libraries live: GenieX skels + the CDSP shells.
+export ADSP_LIBRARY_PATH="$HOME/.local/share/geniex/llama_cpp;$HOME/opt/npu/dsp"
+# Use the quic libcdsprpc built under ~/opt/npu/rt: it reads the conf.d yaml that
+# maps this machine to ~/opt/npu/rt/share/qcom/x1e80100/dsp (shells + skels).
+export LD_LIBRARY_PATH="$HOME/opt/npu/rt/lib:${LD_LIBRARY_PATH:-}"
 MODEL="${OSINT_MODEL:-unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_0}"
 PIDF="data/geniex.pid"
 mkdir -p data
