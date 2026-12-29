@@ -24,7 +24,10 @@ elif curl -sf http://127.0.0.1:18181/v1/models >/dev/null 2>&1; then
   echo "model server already up on :18181"
 else
   echo "starting model server ($MODEL)..."
-  geniex serve "$MODEL" --host 127.0.0.1:18181 --keepalive 120 > data/geniex.log 2>&1 &
+  # nctx 2048: on the stock kernel the KV cache must map in one buffer under
+  # the DMA limit; 4096's KV (~56 MB) fails fastrpc_mmap even with the
+  # queue-monitor patches and kills model load.
+  geniex serve "$MODEL" --host 127.0.0.1:18181 --keepalive 120 --nctx 2048 > data/geniex.log 2>&1 &
   echo $! > "$PIDF"
   disown
   for _ in $(seq 1 90); do
