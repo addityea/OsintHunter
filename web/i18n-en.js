@@ -1384,6 +1384,17 @@ Object.assign(I18N_EN.text, {
   "Lun": "Mon", "Mar": "Tue", "Mié": "Wed", "Jue": "Thu", "Vie": "Fri", "Sáb": "Sat", "Dom": "Sun",
   "Comparar 2 nodos": "Compare 2 nodes",
   "⚖ Comparar 2 nodos": "⚖ Compare 2 nodes",
+  "Tabla, Comparador y Notas ({})": "Table, Comparator & Notes ({})",
+  "Agregadores de enlaces": "Link aggregators",
+  "No es un agregador de enlaces conocido": "Not a known link aggregator",
+  "Llaves PGP públicas (OpenPGP)": "Public PGP keys (OpenPGP)",
+  "Autenticación DNS del dominio (SPF/DMARC/DKIM)": "Domain DNS authentication (SPF/DMARC/DKIM)",
+  "SPF: sí · DMARC: sí · DKIM: {}": "SPF: yes · DMARC: yes · DKIM: {}",
+  "Identificadores LatAm y España": "LatAm & Spain identifiers",
+  "No coincide con formatos CUIT/RUC/NIT/RFC/NIF": "Does not match CUIT/RUC/NIT/RFC/NIF formats",
+  "IA lista": "AI ready",
+  "Preguntar": "Ask",
+  "✨ Sugerir siguientes pasos": "✨ Suggest next steps",
 });
 
 I18N.load(I18N_EN);
