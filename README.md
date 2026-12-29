@@ -4,7 +4,7 @@
 
 <br>
 
-**English** · [Español](README.es.md) · [日本語](README.ja.md)
+**English**
 
 <br>
 
