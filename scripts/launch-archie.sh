@@ -5,10 +5,15 @@ set -e
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
 # Where the DSP (Hexagon) side libraries live: GenieX skels + the CDSP shells.
-export ADSP_LIBRARY_PATH="$HOME/.local/share/geniex/llama_cpp;$HOME/opt/npu/dsp"
-# Use the quic libcdsprpc built under ~/opt/npu/rt: it reads the conf.d yaml that
-# maps this machine to ~/opt/npu/rt/share/qcom/x1e80100/dsp (shells + skels).
-export LD_LIBRARY_PATH="$HOME/opt/npu/rt/lib:${LD_LIBRARY_PATH:-}"
+export ADSP_LIBRARY_PATH="$HOME/.local/share/geniex/llama_cpp;$HOME/opt/npu/rt/share/qcom/x1e80100/dsp/cdsp"
+# Qualcomm fastrpc v1.0.10 + the two Queue Monitor patches, built under ~/opt/npu/rt2
+# (recipe from omarchy-local-ai's llamacpp-hexagon image). It reads the conf.d yaml
+# that maps this machine to ~/opt/npu/rt/share/qcom/x1e80100/dsp (shells + skels).
+# X1 firmware (CDSP.HT.2.9) runs DSP queues in Queue Monitor mode; the patched
+# library only negotiates it when asked (qualcomm/fastrpc#377).
+export LD_LIBRARY_PATH="$HOME/opt/npu/rt2/lib:${LD_LIBRARY_PATH:-}"
+export DSPQUEUE_QUEUE_MONITOR=2
+export GGML_HEXAGON_OPPOLL=0
 MODEL="${OSINT_MODEL:-unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_0}"
 PIDF="data/geniex.pid"
 mkdir -p data
