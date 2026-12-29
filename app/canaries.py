@@ -27,7 +27,7 @@ def load_broken_report() -> dict[str, Any]:
 
 
 async def run_canary_checks(limit: int = 30, known_user: str = "torvalds") -> dict[str, Any]:
-    """Prueba una muestra de sitios de username_sweep con un usuario conocido vs uno inventado."""
+    """Tests a sample of username_sweep sites with a known user versus a made-up one."""
     client = SmartClient()
     broken: list[str] = []
     ok_sites: list[str] = []
@@ -42,7 +42,7 @@ async def run_canary_checks(limit: int = 30, known_user: str = "torvalds") -> di
                     check_site(client, spec, known_user, 8.0),
                     check_site(client, spec, fake_user, 8.0),
                 )
-                # Si el usuario inventado da "found", el sitio tiene falso positivo
+                # If the made-up user comes back as "found", the site produces false positives
                 if res_fake == "found":
                     return name, False
                 if res_known == "error" and res_fake == "error":

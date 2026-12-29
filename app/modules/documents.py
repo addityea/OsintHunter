@@ -1,4 +1,4 @@
-"""Metadatos de documentos publicados por un dominio (estilo FOCA): autores, usuarios internos y software."""
+"""Metadata of documents published by a domain (FOCA style): authors, internal usernames and software."""
 import asyncio
 import io
 import json
@@ -23,7 +23,7 @@ EXT_BY_MIME = {
 MAX_DOCS = 30
 MAX_BYTES = 20 * 1024 * 1024
 
-# autores genéricos que no identifican a nadie
+# generic authors that identify nobody
 GENERIC_AUTHORS = {
     "admin", "administrator", "administrador", "user", "usuario", "owner", "propietario", "default", "unknown",
     "author", "autor", "test", "pc", "hp", "dell", "lenovo", "acer", "asus", "windows user", "usuario de windows",
@@ -159,7 +159,7 @@ def extract(data: bytes, ext: str) -> dict:
             return meta_ooxml(data)
         if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
             return meta_ole(data)
-    except Exception:  # noqa: BLE001  documentos corruptos o raros: se ignoran
+    except Exception:  # noqa: BLE001  corrupt or odd documents: ignored
         return {}
     return {}
 
@@ -173,7 +173,7 @@ def _fold(s: str) -> str:
 
 
 def classify_author(s: str) -> tuple[str, str] | None:
-    """('person'|'organization'|'username'|'email', valor) o None si el autor es genérico."""
+    """('person'|'organization'|'username'|'email', value) or None if the author is generic."""
     s = s.strip().strip("'\"")
     if not s or s.lower() in GENERIC_AUTHORS or len(s) > 60:
         return None
@@ -184,7 +184,7 @@ def classify_author(s: str) -> tuple[str, str] | None:
     em = EMAIL_RE.search(s)
     if em:
         return "email", em.group(0).lower()
-    if "\\" in s:  # DOMINIO\usuario
+    if "\\" in s:  # DOMAIN\username form
         s = s.split("\\")[-1]
     tokens = s.split()
     if len(tokens) >= 2 and all(re.fullmatch(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ.'\-]+", t) for t in tokens) and len(tokens) <= 5:
@@ -197,9 +197,9 @@ def classify_author(s: str) -> tuple[str, str] | None:
 @register
 class DocMetadata(Module):
     name = "doc_metadata"
-    title = "Metadatos de documentos"
-    description = ("Busca PDF, Word, Excel y PowerPoint publicados por el dominio (vía Internet Archive y Common "
-                   "Crawl), los descarga y extrae autores, usuarios internos, empresa y software usado")
+    title = "Document metadata"
+    description = ("Finds PDF, Word, Excel and PowerPoint files published by the domain (via Internet Archive and Common "
+                   "Crawl), downloads them and extracts authors, internal usernames, company and software used")
     inputs = ("domain",)
     sources = ("web.archive.org", "index.commoncrawl.org")
     timeout = 240
@@ -212,7 +212,7 @@ class DocMetadata(Module):
             docs = await self._find_commoncrawl(ctx, domain)
             source = "Common Crawl"
         if not docs:
-            ctx.message = "No se encontraron documentos publicados en este dominio"
+            ctx.message = "No documents published on this domain were found"
             return
 
         sem = asyncio.Semaphore(4)
@@ -245,7 +245,7 @@ class DocMetadata(Module):
             if any(meta.values()):
                 analysed.append((doc, meta))
         if not analysed:
-            ctx.message = f"{len(docs)} documentos encontrados en {source}, pero ninguno se pudo descargar o no tenían metadatos"
+            ctx.message = f"{len(docs)} documents found on {source}, but none could be downloaded or they had no metadata"
             return
 
         people: dict[str, list[str]] = {}
@@ -254,7 +254,7 @@ class DocMetadata(Module):
         tools, companies = Counter(), Counter()
         ruts: dict[str, dict] = {}
         dates = []
-        shown: dict[str, str] = {}  # nombre sin tildes -> forma a mostrar (la que lleva tildes si existe)
+        shown: dict[str, str] = {}  # name without accents -> form to display (the accented one if it exists)
         domain_label = domain.split(".")[0]
         for doc, meta in analysed:
             name = unquote(urlparse(doc["url"]).path.rsplit("/", 1)[-1])[:80] or doc["url"]
@@ -292,29 +292,29 @@ class DocMetadata(Module):
         people = {shown[k]: v for k, v in people.items()}
 
         for value, files in people.items():
-            ctx.add("person", value, {"Documentos firmados": files[:15]}, rel="autor de documentos", pivot=False)
+            ctx.add("person", value, {"Documentos firmados": files[:15]}, rel="document author", pivot=False)
         for value, files in users.items():
-            ctx.add("username", value, {"Aparece en documentos": files[:15], "Origen": "Usuario interno en metadatos"},
-                    rel="usuario en metadatos", pivot=False)
+            ctx.add("username", value, {"Appears in documents": files[:15], "Origin": "Internal username in metadata"},
+                    rel="user in metadata", pivot=False)
         for value, files in emails.items():
-            ctx.add("email", value, {"Aparece en documentos": files[:15]}, rel="email en metadatos", pivot=False)
+            ctx.add("email", value, {"Appears in documents": files[:15]}, rel="email in metadata", pivot=False)
         for rut, entry in sorted(ruts.items(), key=lambda kv: -len(kv[1]["files"]))[:80]:
-            ctx.add("rut", rut, {"Aparece en documentos": entry["files"][:15], "Contexto en documentos": entry["context"][:5]},
-                    rel="RUT en documentos", pivot=False)
+            ctx.add("rut", rut, {"Appears in documents": entry["files"][:15], "Context in documents": entry["context"][:5]},
+                    rel="RUT in documents", pivot=False)
         for company in companies:
             if company.lower() not in GENERIC_AUTHORS and len(company) > 2:
-                ctx.add("organization", company, {"Documentos": companies[company]}, rel="empresa en metadatos", pivot=False)
+                ctx.add("organization", company, {"Documentos": companies[company]}, rel="company in metadata", pivot=False)
 
         ctx.enrich({
             "Documentos analizados": len(analysed),
             "Software de los documentos": [f"{t} ({n})" for t, n in tools.most_common(10)] or None,
             "Autores en metadatos": sorted(people) or None,
-            "Usuarios internos en metadatos": sorted(users) or None,
+            "Internal users in metadata": sorted(users) or None,
             "Periodo de los documentos": f"{min(dates)} → {max(dates)}" if dates else None,
             "_links": [[f"Doc: {unquote(urlparse(d['url']).path.rsplit('/', 1)[-1])[:60]}", d["view"]] for d, _ in analysed[:12]],
         })
-        ctx.message = (f"{len(analysed)} documentos analizados ({source}) · {len(people)} autores · "
-                       f"{len(users)} usuarios internos · {len(emails)} emails · {len(ruts)} RUT")
+        ctx.message = (f"{len(analysed)} documents analyzed ({source}) · {len(people)} authors · "
+                       f"{len(users)} internal usernames · {len(emails)} emails · {len(ruts)} RUT")
 
     async def _find_wayback(self, ctx, domain: str) -> list[dict]:
         try:
@@ -364,7 +364,7 @@ class DocMetadata(Module):
 
     @staticmethod
     def _pick(docs: list[dict]) -> list[dict]:
-        """Hasta MAX_DOCS, repartidos entre formatos para no quedarse sólo con PDF."""
+        """Up to MAX_DOCS, spread across formats so it doesn't end up being only PDFs."""
         by_ext: dict[str, list[dict]] = {}
         for d in docs:
             by_ext.setdefault(d["ext"], []).append(d)

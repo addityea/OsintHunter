@@ -40,7 +40,7 @@ def _load_spec(path: Path) -> dict | None:
             data = yaml.safe_load(raw)
         return data if isinstance(data, dict) else None
     except Exception as exc:
-        log.warning("No se pudo cargar plugin %s: %s", path.name, exc)
+        log.warning("Could not load plugin %s: %s", path.name, exc)
         return None
 
 
@@ -52,7 +52,7 @@ def _build_module(spec: dict) -> type[Module] | None:
         return None
 
     title = str(spec.get("title") or name)
-    description = str(spec.get("description") or f"Plugin declarativo: {title}")
+    description = str(spec.get("description") or f"Declarative plugin: {title}")
     method = str(spec.get("method") or "GET").upper()
     match_regex = spec.get("match_regex")
     json_path = spec.get("json_path")
@@ -73,7 +73,7 @@ def _build_module(spec: dict) -> type[Module] | None:
         url = url_tpl.replace("{value}", quote(ctx.value))
         r = await ctx.http.request(method, url)
         if r.status_code >= 400:
-            ctx.message = f"{title} respondió {r.status_code}"
+            ctx.message = f"{title} returned {r.status_code}"
             return
         matched = True
         if match_regex:
@@ -87,7 +87,7 @@ def _build_module(spec: dict) -> type[Module] | None:
         if json_path:
             matched = _json_path(data, json_path) is not None
         if not matched:
-            ctx.message = "Sin coincidencias"
+            ctx.message = "No matches"
             return
 
         attrs: dict[str, Any] = {"_links": [[title, url]]}
@@ -97,7 +97,7 @@ def _build_module(spec: dict) -> type[Module] | None:
                 if val not in (None, ""):
                     attrs[label] = val
         ctx.enrich(attrs)
-        ctx.message = f"{title}: encontrado"
+        ctx.message = f"{title}: found"
 
     YamlPluginModule.run = run  # type: ignore[method-assign]
     YamlPluginModule.__name__ = f"YamlPlugin_{name}"

@@ -1,4 +1,4 @@
-"""Búsqueda web real por nombre de persona, con el nombre completo y sus formas abreviadas."""
+"""Real web search by person name, with the full name and its shortened forms."""
 import asyncio
 import base64
 import html
@@ -38,7 +38,7 @@ class RateLimited(Exception):
 
 
 def profile_of(url: str) -> tuple[str, str, str] | None:
-    """(plataforma, usuario, url canónica) si el resultado es un perfil personal."""
+    """(platform, user, canonical url) if the result is a personal profile."""
     p = urlparse(url)
     if (p.hostname or "").endswith("facebook.com") and p.path.rstrip("/") == "/profile.php":
         uid = (parse_qs(p.query).get("id") or [""])[0]
@@ -60,7 +60,7 @@ async def _serper(http, q, gl):
     r = await http.post("https://google.serper.dev/search", json={"q": q, "gl": gl, "hl": "es", "num": 20},
                         headers={"X-API-KEY": settings.key("serper")})
     if r.status_code == 429:
-        raise RateLimited("Serper: cuota agotada")
+        raise RateLimited("Serper: quota exhausted")
     r.raise_for_status()
     return [(x.get("title", ""), x.get("link", ""), x.get("snippet", "")) for x in r.json().get("organic") or []]
 
@@ -69,7 +69,7 @@ async def _brave(http, q, gl):
     r = await http.get("https://api.search.brave.com/res/v1/web/search", params={"q": q, "count": 20, "country": gl},
                        headers={"X-Subscription-Token": settings.key("brave"), "Accept": "application/json"})
     if r.status_code == 429:
-        raise RateLimited("Brave: límite de peticiones")
+        raise RateLimited("Brave: request limit")
     r.raise_for_status()
     return [(_clean(x.get("title")), x.get("url", ""), _clean(x.get("description")))
             for x in (r.json().get("web") or {}).get("results") or []]
@@ -83,7 +83,7 @@ DDG_SNIPPET = re.compile(r'class="result__snippet"[^>]*>(.*?)</(?:a|td|div)>', r
 async def _ddg(http, q, kl):
     r = await http.post("https://html.duckduckgo.com/html/", data={"q": q, "kl": kl}, headers=UA)
     if r.status_code != 200 or "anomaly" in r.text[:5000].lower():
-        raise RateLimited("DuckDuckGo limitó las búsquedas automáticas")
+        raise RateLimited("DuckDuckGo rate-limited automated searches")
     return parse_ddg(r.text)
 
 
@@ -115,7 +115,7 @@ LITE_SNIPPET = re.compile(r"<td class='result-snippet'>(.*?)</td>", re.DOTALL)
 async def _ddg_lite(http, q, kl):
     r = await http.post("https://lite.duckduckgo.com/lite/", data={"q": q, "kl": kl}, headers=UA)
     if r.status_code != 200 or "anomaly" in r.text[:5000].lower():
-        raise RateLimited("DuckDuckGo Lite limitó las búsquedas automáticas")
+        raise RateLimited("DuckDuckGo Lite rate-limited automated searches")
     return parse_ddg_lite(r.text)
 
 
@@ -140,7 +140,7 @@ BING_SNIPPET = re.compile(r"<p\b[^>]*>(.*?)</p>", re.DOTALL)
 
 
 def _bing_target(href: str) -> str:
-    """Bing envuelve los enlaces en /ck/a?…&u=a1<url en base64>."""
+    """Bing wraps links as /ck/a?…&u=a1<url in base64>."""
     href = html.unescape(href)
     if "bing.com/ck/a" in href:
         u = (parse_qs(urlparse(href).query).get("u") or [""])[0]
@@ -155,7 +155,7 @@ def _bing_target(href: str) -> str:
 async def _bing(http, q, gl):
     r = await http.get("https://www.bing.com/search", params={"q": q, "cc": gl, "setlang": "es", "count": 30}, headers=UA)
     if r.status_code != 200 or ('class="b_algo"' not in r.text and "captcha" in r.text.lower()):
-        raise RateLimited("Bing limitó las búsquedas automáticas")
+        raise RateLimited("Bing rate-limited automated searches")
     return parse_bing(r.text)
 
 
@@ -174,12 +174,12 @@ def parse_bing(page: str) -> list[tuple[str, str, str]]:
     return out
 
 
-# Sin clave: si un buscador bloquea, la misma consulta sigue en el siguiente.
+# No key: if one engine blocks, the same query continues on the next one.
 FREE_ENGINES = (("DuckDuckGo", _ddg, 1), ("DuckDuckGo Lite", _ddg_lite, 1), ("Bing", _bing, 0))
 
 
 async def free_search(http, queries: list[str], region: tuple[str, str]):
-    """(resultados, buscadores usados, aviso si todos bloquearon)."""
+    """(results, engines used, warning if all blocked)."""
     results, used, i = [], [], 0
     for n, q in enumerate(queries):
         while i < len(FREE_ENGINES):
@@ -196,7 +196,7 @@ async def free_search(http, queries: list[str], region: tuple[str, str]):
                 used.append(name)
             break
         if i >= len(FREE_ENGINES):
-            return results, used, "Los buscadores gratuitos (DuckDuckGo y Bing) limitaron las búsquedas automáticas"
+            return results, used, "The free search engines (DuckDuckGo and Bing) rate-limited automated searches"
         if n < len(queries) - 1:
             await asyncio.sleep(1.5)
     return results, used, None
@@ -205,10 +205,10 @@ async def free_search(http, queries: list[str], region: tuple[str, str]):
 @register
 class WebSearch(Module):
     name = "web_search"
-    title = "Búsqueda web del nombre (completo y abreviado)"
-    description = ("Busca el nombre en la web y en LinkedIn, Facebook, Instagram, X y TikTok, también sin el segundo "
-                   "nombre o apellido. Con clave de Serper o Brave es más fiable; sin clave usa DuckDuckGo y, si "
-                   "bloquea, sigue con Bing.")
+    title = "Web search of the name (full and shortened)"
+    description = ("Searches the name on the web and on LinkedIn, Facebook, Instagram, X and TikTok, also without the second "
+                   "name or surname. With a Serper or Brave key it's more reliable; without a key it uses DuckDuckGo and, if "
+                   "it blocks, continues with Bing.")
     inputs = ("person",)
     optional_keys = ("serper", "brave")
     sources = ("Serper (Google)", "Brave Search", "DuckDuckGo")
@@ -254,27 +254,27 @@ class WebSearch(Module):
             hits.append({"kind": m[0], "variant": m[1], "title": title, "url": prof[2] if prof else url,
                          "snippet": snippet[:240], "platform": prof[0] if prof else None,
                          "user": prof[1] if prof else None})
-        hits.sort(key=lambda h: (h["kind"] != "exacta", h["platform"] is None))
+        hits.sort(key=lambda h: (h["kind"] != "exact", h["platform"] is None))
 
         added = 0
         for h in hits:
-            if h["kind"] == "exacta" and h["platform"] and added < 12:
+            if h["kind"] == "exact" and h["platform"] and added < 12:
                 ctx.add("account", h["url"], {
-                    "Plataforma": h["platform"], "Usuario": h["user"], "Título": h["title"],
-                    "Descripción": h["snippet"] or None, "_links": [["Abrir perfil", h["url"]]],
-                    "Verificación": "Búsqueda web: perfil con el nombre completo",
-                }, rel="posible perfil (nombre completo)", pivot=False)
+                    "Platform": h["platform"], "Username": h["user"], "Title": h["title"],
+                    "Description": h["snippet"] or None, "_links": [["Open profile", h["url"]]],
+                    "Verification": "Web search: profile with the full name",
+                }, rel="possible profile (full name)", pivot=False)
                 added += 1
 
         ent = db.update_attrs(ctx.case_id, ctx.entity["id"], {"_web": hits[:60], "_web_engine": engine}, replace=True)
         if ent:
             ctx.job.emit({"type": "entity", "entity": ent, "created": False})
             ctx.enriched = True
-        exact = sum(h["kind"] == "exacta" for h in hits)
+        exact = sum(h["kind"] == "exact" for h in hits)
         ctx.found = len(hits)
-        parts = [f"{exact} con el nombre completo", f"{len(hits) - exact} parciales"]
+        parts = [f"{exact} with the full name", f"{len(hits) - exact} partial"]
         if limited:
-            parts.append(f"{limited}: añade una clave gratuita de Serper o Brave en Ajustes, o usa los dorks")
+            parts.append(f"{limited}: add a free Serper or Brave key in Settings, or use the dorks")
         ctx.message = f"{engine}: " + ", ".join(parts)
         if not hits and limited and not results:
             raise RuntimeError(parts[-1])

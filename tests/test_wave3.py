@@ -60,12 +60,12 @@ class Wave3Tests(unittest.TestCase):
     def test_ai_suggest_and_ner(self):
         from app.local_ai import ai_ner, ai_suggest
 
-        self.db.upsert_entity(self.cid, "username", "w3_user", {"Bio": "Reach me at juan [at] ejemplo [dot] com"})
+        self.db.upsert_entity(self.cid, "username", "w3_user", {"Bio": "Reach me at juan [at] example [dot] com"})
         sug = asyncio.run(ai_suggest(self.cid))
         self.assertGreaterEqual(len(sug["suggestions"]), 1)
 
         ner = asyncio.run(ai_ner(self.cid, apply=True))
-        self.assertTrue(any(e["email"] == "juan@ejemplo.com" for e in ner["obfuscated_emails"]))
+        self.assertTrue(any(e["email"] == "juan@example.com" for e in ner["obfuscated_emails"]))
 
     def test_watchlist_crud(self):
         wl = self.db.upsert_watchlist(self.cid, interval_hours=12.0, enabled=True)

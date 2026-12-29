@@ -28,10 +28,10 @@ def _validate_ai_base_url(url: str) -> str:
     if not val:
         return ""
     if any(c.isspace() for c in val):
-        raise HTTPException(400, "URL base de IA no válida")
+        raise HTTPException(400, "Invalid AI base URL")
     parsed = urlparse(val)
     if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-        raise HTTPException(400, "URL base de IA no válida: solo se permiten esquemas http o https")
+        raise HTTPException(400, "Invalid AI base URL: only http or https schemes are allowed")
     return val
 
 
@@ -70,7 +70,7 @@ class EntityIn(BaseModel):
 class EdgeIn(BaseModel):
     src: str
     dst: str
-    label: str = "relacionado"
+    label: str = "related"
 
 
 class IdsIn(BaseModel):
@@ -87,7 +87,7 @@ class ManualCheckIn(BaseModel):
 
 
 class _Collector:
-    """Recoge los eventos de un cálculo síncrono para devolverlos en la respuesta HTTP."""
+    """Collects the events of a synchronous run so they can be returned in the HTTP response."""
 
     def __init__(self, case_id: int):
         self.case_id = case_id
@@ -116,7 +116,7 @@ class AnalyzeIn(BaseModel):
 def _case(case_id: int) -> dict:
     c = db.get_case(case_id)
     if not c:
-        raise HTTPException(404, "Caso no encontrado")
+        raise HTTPException(404, "Case not found")
     return c
 
 
@@ -129,9 +129,9 @@ def meta():
             {**m.meta(), "ready": all(settings.key(k) for k in m.keys)}
             for m in REGISTRY.values()
         ] + [
-            {"name": "photo_match", "title": "Comparación de fotos de perfil", "description": "", "inputs": [],
+            {"name": "photo_match", "title": "Profile photo comparison", "description": "", "inputs": [],
              "keys": [], "optional_keys": [], "sources": [], "ready": True},
-            {"name": "ai_verify", "title": "Verificación con IA", "description": "", "inputs": [],
+            {"name": "ai_verify", "title": "AI verification", "description": "", "inputs": [],
              "keys": [], "optional_keys": [], "sources": [], "ready": True},
         ],
         "ai_ready": bool(settings.get("ai_base_url") and settings.get("ai_model")),
@@ -154,7 +154,7 @@ def put_settings(body: dict):
     changes = dict(body)
     if "ai_base_url" in changes:
         if not isinstance(changes["ai_base_url"], str):
-            raise HTTPException(400, "URL base de IA no válida")
+            raise HTTPException(400, "Invalid AI base URL")
         changes["ai_base_url"] = _validate_ai_base_url(changes["ai_base_url"])
     settings.update(changes)
     return settings.public()
@@ -192,14 +192,14 @@ def add_entity(case_id: int, body: EntityIn):
     _case(case_id)
     value = body.value.strip()
     if not value:
-        raise HTTPException(400, "Valor vacío")
+        raise HTTPException(400, "Empty value")
     etype = body.type or detect_type(value)
     if etype not in ENTITY_TYPES:
-        raise HTTPException(400, "Tipo desconocido")
+        raise HTTPException(400, "Unknown type")
     parent = db.get_entity(case_id, body.parent) if body.parent else None
     ent, _ = db.upsert_entity(case_id, etype, value, body.attrs or {}, root=not parent)
     if parent:
-        db.add_edge(case_id, parent["id"], ent["id"], body.rel or "relacionado", "manual")
+        db.add_edge(case_id, parent["id"], ent["id"], body.rel or "related", "manual")
     db.touch(case_id)
     return ent
 
@@ -215,9 +215,9 @@ def delete_entities(case_id: int, body: IdsIn):
 @app.post("/api/cases/{case_id}/edges")
 def add_manual_edge(case_id: int, body: EdgeIn):
     _case(case_id)
-    label = " ".join(body.label.split())[:60] or "relacionado"
+    label = " ".join(body.label.split())[:60] or "related"
     if body.src == body.dst or not db.get_entity(case_id, body.src) or not db.get_entity(case_id, body.dst):
-        raise HTTPException(400, "Entidades no válidas")
+        raise HTTPException(400, "Invalid entities")
     db.add_edge(case_id, body.src, body.dst, label, "manual")
     db.touch(case_id)
     return {"src": body.src, "dst": body.dst, "label": label, "source": "manual"}
@@ -232,11 +232,11 @@ def delete_manual_edge(case_id: int, body: EdgeIn):
 @app.put("/api/cases/{case_id}/verdict/{eid:path}")
 def set_verdict(case_id: int, eid: str, body: VerdictIn):
     _case(case_id)
-    if body.verdict not in (None, "confirmada", "descartada"):
-        raise HTTPException(400, "Veredicto no válido")
+    if body.verdict not in (None, "confirmed", "discarded"):
+        raise HTTPException(400, "Invalid verdict")
     ent = db.update_attrs(case_id, eid, {"_verdict": body.verdict}, replace=True)
     if not ent:
-        raise HTTPException(404, "Entidad no encontrada")
+        raise HTTPException(404, "Entity not found")
     job = _Collector(case_id)
     score_identities(job)
     job.entities.setdefault(ent["id"], db.get_entity(case_id, ent["id"]))
@@ -246,11 +246,11 @@ def set_verdict(case_id: int, eid: str, body: VerdictIn):
 
 @app.post("/api/cases/{case_id}/manual-check/{eid:path}")
 def manual_check(case_id: int, eid: str, body: ManualCheckIn):
-    """Resultado de un sitio bloqueado que el usuario comprobó en su navegador."""
+    """Result of a blocked site that the user checked in their own browser."""
     _case(case_id)
     ent = db.get_entity(case_id, eid)
     if not ent or ent["type"] != "username":
-        raise HTTPException(404, "Entidad no encontrada")
+        raise HTTPException(404, "Entity not found")
     a = ent["attrs"]
     if body.site == "*":
         out = db.update_attrs(case_id, eid, {"_bloq_sitios": {}, "_bloq_perfiles": []}, replace=True)
@@ -264,10 +264,10 @@ def manual_check(case_id: int, eid: str, body: ManualCheckIn):
     edge = None
     if body.exists and url:
         acc, _ = db.upsert_entity(case_id, "account", url, {
-            "Plataforma": body.site, "Usuario": ent["value"], "Verificación": "Comprobado a mano en el navegador",
-            "_links": [["Abrir perfil", url]], "_fuentes": ["Comprobación manual"]}, pivot=False)
-        db.add_edge(case_id, eid, acc["id"], "cuenta", "manual")
-        edge = {"src": eid, "dst": acc["id"], "label": "cuenta", "source": "manual"}
+            "Platform": body.site, "Username": ent["value"], "Verification": "Checked manually in the browser",
+            "_links": [["Open profile", url]], "_fuentes": ["Manual check"]}, pivot=False)
+        db.add_edge(case_id, eid, acc["id"], "account", "manual")
+        edge = {"src": eid, "dst": acc["id"], "label": "account", "source": "manual"}
         out.append(acc)
     db.touch(case_id)
     return {"entities": out, "edge": edge}
@@ -283,7 +283,7 @@ def delete_entity(case_id: int, eid: str):
 async def scan(case_id: int, body: ScanIn):
     _case(case_id)
     if not db.get_entity(case_id, body.entity_id):
-        raise HTTPException(404, "Entidad no encontrada")
+        raise HTTPException(404, "Entity not found")
     job = engine.start_scan(case_id, body.entity_id, body.modules, body.depth, preset=body.preset)
     return {"job_id": job.id}
 
@@ -305,7 +305,7 @@ async def analyze(case_id: int, body: AnalyzeIn):
 async def job_events(job_id: str):
     job = engine.jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "Trabajo no encontrado")
+        raise HTTPException(404, "Job not found")
 
     async def gen():
         async for ev in job.stream():
@@ -321,7 +321,7 @@ async def job_events(job_id: str):
 async def cancel_job(job_id: str):
     job = engine.jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "Trabajo no encontrado")
+        raise HTTPException(404, "Job not found")
     cancelled = engine.cancel_job(job_id)
     return {"ok": True, "cancelled": cancelled}
 
@@ -331,12 +331,12 @@ async def upload_image(case_id: int, file: UploadFile = File(...)):
     _case(case_id)
     data = await file.read()
     if len(data) > 40 * 1024 * 1024:
-        raise HTTPException(413, "Imagen demasiado grande (máx. 40 MB)")
+        raise HTTPException(413, "Image too large (max 40 MB)")
     from .ingest import ingest_file
     try:
-        res = ingest_file(case_id, file.filename or "imagen.png", data)
+        res = ingest_file(case_id, file.filename or "image.png", data)
     except Exception as e:
-        raise HTTPException(400, f"No se pudo leer la imagen: {e}") from e
+        raise HTTPException(400, f"Could not read the image: {e}") from e
     inner = res.get("result") or {}
     img = inner.get("entity") or (db.get_entity(case_id, inner["entity_id"]) if inner.get("entity_id") else None)
     return {"entity": img, **res}
@@ -346,7 +346,7 @@ async def upload_image(case_id: int, file: UploadFile = File(...)):
 def export_case(case_id: int):
     case = _case(case_id)
     payload = {"exported": time.strftime("%Y-%m-%d %H:%M:%S"), "case": case, **db.graph(case_id)}
-    name = "".join(ch if ch.isalnum() else "_" for ch in case["name"])[:40] or "caso"
+    name = "".join(ch if ch.isalnum() else "_" for ch in case["name"])[:40] or "case"
     return Response(
         json.dumps(payload, ensure_ascii=False, indent=2),
         media_type="application/json",
@@ -362,40 +362,40 @@ MAX_IMPORT_ITEMS = 50000
 async def import_case(file: UploadFile = File(...)):
     raw = await file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
-        raise HTTPException(413, "Archivo demasiado grande (máx. 25 MB)")
+        raise HTTPException(413, "File too large (max 25 MB)")
     try:
         data = json.loads(raw)
     except ValueError as e:
-        raise HTTPException(400, "JSON no válido") from e
+        raise HTTPException(400, "Invalid JSON") from e
     if not isinstance(data, dict) or not isinstance(data.get("case"), dict):
-        raise HTTPException(400, "Archivo de caso no válido")
+        raise HTTPException(400, "Invalid case file")
     src_case = data["case"]
     raw_entities = data.get("entities", [])
     raw_edges = data.get("edges", [])
     if not isinstance(raw_entities, list) or not isinstance(raw_edges, list):
-        raise HTTPException(400, "Formato de entidades o aristas no válido")
+        raise HTTPException(400, "Invalid entities or edges format")
     if len(raw_entities) > MAX_IMPORT_ITEMS or len(raw_edges) > MAX_IMPORT_ITEMS:
-        raise HTTPException(400, f"El archivo supera el máximo de {MAX_IMPORT_ITEMS} elementos")
+        raise HTTPException(400, f"File exceeds the maximum of {MAX_IMPORT_ITEMS} items")
 
     validated_entities: list[tuple[str, str, dict, bool, bool, str | None]] = []
     for e in raw_entities:
         if not isinstance(e, dict):
-            raise HTTPException(400, "Entidad mal formada en el archivo")
+            raise HTTPException(400, "Malformed entity in file")
         etype = e.get("type")
         val = e.get("value")
         attrs = e.get("attrs") or {}
         if not isinstance(etype, str) or etype not in ENTITY_TYPES:
-            raise HTTPException(400, f"Tipo de entidad no válido: {etype}")
+            raise HTTPException(400, f"Invalid entity type: {etype}")
         if not isinstance(val, str) or not val.strip() or len(val) > 4096:
-            raise HTTPException(400, "Valor de entidad vacío o demasiado largo")
+            raise HTTPException(400, "Entity value empty or too long")
         if not isinstance(attrs, dict):
-            raise HTTPException(400, "Atributos de entidad no válidos")
+            raise HTTPException(400, "Invalid entity attributes")
         orig_id = e.get("id") if isinstance(e.get("id"), str) else None
         validated_entities.append((etype, val, attrs, bool(e.get("root", False)), bool(e.get("pivot", True)), orig_id))
 
     with db.batch():
-        case_name = str(src_case.get("name") or "Importado").strip()[:120] or "Importado"
-        case = db.create_case(case_name + " (importado)")
+        case_name = str(src_case.get("name") or "Imported").strip()[:120] or "Imported"
+        case = db.create_case(case_name + " (imported)")
         id_map: dict[str, str] = {}
         valid_ids: set[str] = set()
         for etype, val, attrs, is_root, is_pivot, orig_id in validated_entities:
@@ -407,18 +407,18 @@ async def import_case(file: UploadFile = File(...)):
 
         for ed in raw_edges:
             if not isinstance(ed, dict):
-                raise HTTPException(400, "Arista mal formada en el archivo")
+                raise HTTPException(400, "Malformed edge in file")
             raw_src = ed.get("src")
             raw_dst = ed.get("dst")
             if not isinstance(raw_src, str) or not isinstance(raw_dst, str):
-                raise HTTPException(400, "Arista con identificadores no válidos")
+                raise HTTPException(400, "Edge with invalid identifiers")
             src = id_map.get(raw_src)
             dst = id_map.get(raw_dst)
             if not src or not dst or src not in valid_ids or dst not in valid_ids:
-                raise HTTPException(400, "Arista apunta a una entidad inexistente en el caso")
+                raise HTTPException(400, "Edge points to an entity that does not exist in the case")
             if src == dst:
                 continue
-            label = " ".join(str(ed.get("label") or "relacionado").split())[:60] or "relacionado"
+            label = " ".join(str(ed.get("label") or "related").split())[:60] or "related"
             source = str(ed.get("source") or "import").strip()[:60] or "import"
             db.add_edge(case["id"], src, dst, label, source)
 
@@ -432,7 +432,7 @@ async def import_case(file: UploadFile = File(...)):
 @app.get("/")
 def index():
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
-    for asset in ("app.js", "panels.js", "lab.js", "style.css", "i18n.js", "i18n-en.js"):
+    for asset in ("app.js", "panels.js", "lab.js", "style.css"):
         version = int((WEB_DIR / asset).stat().st_mtime)
         html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
     meta_tag = f'  <meta name="osint-token" content="{SESSION_TOKEN}">\n</head>'
@@ -447,7 +447,7 @@ async def revalidate_static(request: Request, call_next):
     if request.url.path.startswith("/api/") and request.method in STATE_CHANGING_METHODS:
         token = request.headers.get("x-osint-token") or ""
         if not token or not secrets.compare_digest(token, SESSION_TOKEN):
-            return JSONResponse({"detail": "Token de sesión no válido o ausente"}, status_code=403)
+            return JSONResponse({"detail": "Invalid or missing session token"}, status_code=403)
     response = await call_next(request)
     if not request.url.path.startswith(("/api/", "/vendor/")):
         response.headers.setdefault("Cache-Control", "no-cache")
@@ -466,7 +466,7 @@ async def run_canaries(limit: int = 30):
     return await run_canary_checks(limit=limit)
 
 
-# ---------- Ola 2: FTS5, Merge, Historial, Meta, Intel, Ingest, Exports, Datasets, Evidencia ----------
+# ---------- Wave 2: FTS5, Merge, History, Meta, Intel, Ingest, Exports, Datasets, Evidence ----------
 
 class MergeIn(BaseModel):
     source_case_id: int
@@ -517,7 +517,7 @@ def post_ignore_site(body: IgnoreSiteIn):
 class ImageHitsIn(BaseModel):
     entity_id: str
     urls: list[str]
-    engine: str = "Búsqueda inversa"
+    engine: str = "Reverse search"
 
 
 @app.get("/api/cases/{case_id}/image-file/{sha256}")
@@ -528,7 +528,7 @@ def get_case_image_file(case_id: int, sha256: str):
     _case(case_id)
     p = find_case_image_file(case_id, sha256)
     if not p:
-        raise HTTPException(404, "Imagen no encontrada")
+        raise HTTPException(404, "Image not found")
     return FileResponse(p)
 
 
@@ -537,7 +537,7 @@ async def search_image_global(file: UploadFile = File(...), max_dist: int = 12):
     from .image_search import search_similar_images_global
     data = await file.read()
     if len(data) > 40 * 1024 * 1024:
-        raise HTTPException(413, "Imagen demasiado grande (máx. 40 MB)")
+        raise HTTPException(413, "Image too large (max 40 MB)")
     return search_similar_images_global(data, max_dist=max_dist)
 
 
@@ -546,7 +546,7 @@ async def search_image_web(file: UploadFile = File(...)):
     from .image_search import web_reverse_image_search
     data = await file.read()
     if len(data) > 20 * 1024 * 1024:
-        raise HTTPException(413, "Imagen demasiado grande (máx. 20 MB)")
+        raise HTTPException(413, "Image too large (max 20 MB)")
     return await web_reverse_image_search(data, file.filename or "image.png")
 
 
@@ -555,7 +555,7 @@ def post_image_hits(case_id: int, body: ImageHitsIn):
     from .image_search import add_reverse_image_hits
     _case(case_id)
     if not db.get_entity(case_id, body.entity_id):
-        raise HTTPException(404, "Entidad no encontrada")
+        raise HTTPException(404, "Entity not found")
     return add_reverse_image_hits(case_id, body.entity_id, body.urls, body.engine)
 
 
@@ -611,7 +611,7 @@ async def universal_upload(case_id: int, file: UploadFile = File(...)):
     _case(case_id)
     data = await file.read()
     if len(data) > 100 * 1024 * 1024:
-        raise HTTPException(413, "Archivo demasiado grande (máx 100 MB)")
+        raise HTTPException(413, "File too large (max 100 MB)")
     from .ingest import ingest_file
     return ingest_file(case_id, file.filename or "upload.bin", data)
 
@@ -684,11 +684,11 @@ def download_evidence_ep(case_id: int, ev_id: int):
     _case(case_id)
     ev = db.get_evidence(case_id, ev_id)
     if not ev:
-        raise HTTPException(404, "Evidencia no encontrada")
+        raise HTTPException(404, "Evidence not found")
     from .evidence import evidence_path
     p = evidence_path(case_id, ev["filename"])
     if not p.exists():
-        raise HTTPException(404, "Archivo no encontrado en disco")
+        raise HTTPException(404, "File not found on disk")
     return Response(
         content=p.read_bytes(),
         media_type="application/octet-stream",
@@ -696,7 +696,7 @@ def download_evidence_ep(case_id: int, ev_id: int):
     )
 
 
-# ---------- Ola 3: IA Local, Visión, Playwright, Watchlists ----------
+# ---------- Wave 3: Local AI, Vision, Playwright, Watchlists ----------
 
 class AiChatIn(BaseModel):
     message: str
@@ -766,7 +766,7 @@ async def transcribe_ep(case_id: int, file: UploadFile = File(...)):
         except OSError:
             pass
     if res.get("ok") and res.get("text"):
-        ent, _ = db.upsert_entity(case_id, "document", f"Transcripción: {file.filename}", {"Texto": res["text"][:4000]}, pivot=False)
+        ent, _ = db.upsert_entity(case_id, "document", f"Transcription: {file.filename}", {"Text": res["text"][:4000]}, pivot=False)
         _extract_iocs(case_id, ent["id"], res["text"])
         res["entity_id"] = ent["id"]
     return res
@@ -796,7 +796,7 @@ async def run_watchlist_ep(case_id: int):
     return await watchlist_mgr.run_now(case_id)
 
 
-# ==================== LABORATORIO FORENSE, GEOINT, ACH, FININT & OPSEC ====================
+# ==================== FORENSICS LAB, GEOINT, ACH, FININT & OPSEC ====================
 
 
 class StylometryIn(BaseModel):
@@ -850,7 +850,7 @@ class OpsecRuleIn(BaseModel):
     name: str
     pattern: str
     kind: str = "regex"
-    severity: str = "media"
+    severity: str = "medium"
 
 
 @app.post("/api/lab/image-forensics")
@@ -858,11 +858,11 @@ async def lab_image_forensics(file: UploadFile = File(...), ela_quality: int = 9
     from .forensics_img import analyze_image_forensics
     data = await file.read()
     if len(data) > 40 * 1024 * 1024:
-        raise HTTPException(413, "Imagen demasiado grande (máx. 40 MB)")
+        raise HTTPException(413, "Image too large (max 40 MB)")
     try:
-        return analyze_image_forensics(data, file.filename or "imagen", ela_quality=ela_quality)
+        return analyze_image_forensics(data, file.filename or "image", ela_quality=ela_quality)
     except Exception as exc:
-        raise HTTPException(400, f"No se pudo analizar la imagen: {exc}") from exc
+        raise HTTPException(400, f"Could not analyze the image: {exc}") from exc
 
 
 @app.post("/api/lab/doc-forensics")
@@ -870,8 +870,8 @@ async def lab_doc_forensics(file: UploadFile = File(...)):
     from .forensics_doc import inspect_document_forensics
     data = await file.read()
     if len(data) > 50 * 1024 * 1024:
-        raise HTTPException(413, "Archivo demasiado grande (máx. 50 MB)")
-    return inspect_document_forensics(file.filename or "documento", data)
+        raise HTTPException(413, "File too large (max 50 MB)")
+    return inspect_document_forensics(file.filename or "document", data)
 
 
 @app.post("/api/lab/doc-diff")
@@ -922,7 +922,7 @@ def plot_geoint_location(case_id: int, body: PlotGeoIn):
         {
             "_lat": body.lat,
             "_lon": body.lon,
-            "Nota GEOINT": body.note or "Triangulación GEOINT",
+            "GEOINT note": body.note or "GEOINT triangulation",
             "_links": [
                 ["Google Maps", f"https://www.google.com/maps?q={body.lat},{body.lon}"],
                 ["Street View", f"https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={body.lat},{body.lon}"],
@@ -1030,7 +1030,7 @@ def list_opsec_rules_ep():
 @app.post("/api/opsec/rules")
 def add_opsec_rule_ep(body: OpsecRuleIn):
     if not body.name.strip() or not body.pattern.strip():
-        raise HTTPException(400, "Nombre y patrón son obligatorios")
+        raise HTTPException(400, "Name and pattern are required")
     return db.add_opsec_rule(body.name, body.pattern, body.kind, body.severity)
 
 

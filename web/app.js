@@ -44,7 +44,7 @@ async function api(path, opts = {}) {
   });
   if (!res.ok) {
     let msg = res.statusText;
-    try { msg = (await res.json()).detail || msg; } catch { /* sin cuerpo */ }
+    try { msg = (await res.json()).detail || msg; } catch { /* no body */ }
     throw new Error(msg);
   }
   return res.json();
@@ -67,15 +67,15 @@ const S = {
   hideLow: false,
   listSel: new Set(),
   layout: { groups: [], collapsed: [] },
-  fold: new Map(), // nodo plegado -> nº de nodos escondidos
-  hiddenBy: new Map(), // nodo escondido -> nodo o burbuja que lo representa
+  fold: new Map(), // folded node -> number of hidden nodes
+  hiddenBy: new Map(), // hidden node -> node or bubble representing it
   progress: { done: 0, total: 0, startedAt: 0 },
   loadingCase: false,
   pendingDelete: null,
 };
 let cy = null;
 
-// ---------------------------------------------------------------- utilidades UI
+// ---------------------------------------------------------------- UI utilities
 const TOAST_ICONS = { ok: "✔", err: "✖", info: "●" };
 function toast(msg, opts = false) {
   const isObj = opts && typeof opts === "object";
@@ -140,7 +140,7 @@ function skeletonHtml(blocks = 3) {
   </div>`;
 }
 
-// ---------------------------------------------------------------- grafo
+// ---------------------------------------------------------------- graph
 function initGraph() {
   cy = cytoscape({
     container: $("#cy"),
@@ -153,12 +153,12 @@ function initGraph() {
         "background-color": "data(color)", shape: "data(shape)", label: "data(short)", color: "#a9b1d6",
         "font-size": 10, "text-valign": "bottom", "text-margin-y": 4, width: "data(size)", height: "data(size)",
         "text-outline-color": "#1a1b26", "text-outline-width": 2, "border-width": 0, "min-zoomed-font-size": 6 } },
-      { selector: 'node[conf = "Alta"]', style: { "border-width": 3, "border-color": "#9ece6a" } },
-      { selector: 'node[conf = "Media"]', style: { "border-width": 2, "border-color": "#e0af68" } },
-      { selector: 'node[conf = "Baja"]', style: { "border-width": 1.5, "border-color": "#565f89", opacity: 0.72 } },
-      { selector: 'node[verdict = "confirmada"]', style: { "border-width": 4, "border-color": "#9ece6a", opacity: 1,
+      { selector: 'node[conf = "High"]', style: { "border-width": 3, "border-color": "#9ece6a" } },
+      { selector: 'node[conf = "Medium"]', style: { "border-width": 2, "border-color": "#e0af68" } },
+      { selector: 'node[conf = "Low"]', style: { "border-width": 1.5, "border-color": "#565f89", opacity: 0.72 } },
+      { selector: 'node[verdict = "confirmed"]', style: { "border-width": 4, "border-color": "#9ece6a", opacity: 1,
         color: "#c7e8b2", "underlay-color": "#9ece6a", "underlay-opacity": 0.22, "underlay-padding": 6 } },
-      { selector: 'node[verdict = "descartada"]', style: { "border-width": 2, "border-color": "#565f89", "border-style": "dashed",
+      { selector: 'node[verdict = "discarded"]', style: { "border-width": 2, "border-color": "#565f89", "border-style": "dashed",
         opacity: 0.3, color: "#565f89" } },
       { selector: "node.folded", style: { "border-width": 5, "border-style": "double", "border-color": "#e0af68" } },
       { selector: "node[?root]", style: { "border-width": 4, "border-color": "#7aa2f7", "font-weight": "bold", "font-size": 12,
@@ -210,15 +210,15 @@ function initGraph() {
 function nodeData(ent) {
   const t = typeInfo(ent.type);
   const size = ent.root ? 46 : ent.type === "account" ? 24 : ent.type === "breach" ? 26 : 32;
-  const conf = ent.attrs?.["Nivel de confianza"] || "";
+  const conf = ent.attrs?.["Confidence level"] || "";
   const verdict = ent.attrs?._verdict || "";
   const folded = S.fold.get(ent.id);
-  const label = (verdict === "confirmada" ? "✔ " : "") + short(ent.label, 28) + (folded ? `  ⊕${folded}` : "");
+  const label = (verdict === "confirmed" ? "✔ " : "") + short(ent.label, 28) + (folded ? `  ⊕${folded}` : "");
   return { id: ent.id, color: t.color, shape: t.shape, short: label, size, root: ent.root, etype: ent.type, conf, verdict };
 }
 
 const applyLowFilter = (n) => n.toggleClass("low-hidden",
-  S.hideLow && (n.data("conf") === "Baja" || n.data("verdict") === "descartada"));
+  S.hideLow && (n.data("conf") === "Low" || n.data("verdict") === "discarded"));
 
 function upsertNode(ent, parentHint) {
   S.entities.set(ent.id, ent);
@@ -256,7 +256,7 @@ function addEdge(e) {
   if (!S.edges.some((x) => `${x.src}→${x.dst}|${x.label}` === id)) S.edges.push(e);
   if (cy.getElementById(id).length) return;
   if (!cy.getElementById(e.src).length || !cy.getElementById(e.dst).length) return;
-  cy.add({ group: "edges", data: { id, source: e.src, target: e.dst, label: I18N.tr(e.label) } });
+  cy.add({ group: "edges", data: { id, source: e.src, target: e.dst, label: e.label } });
 }
 
 let firstLayout = true;
@@ -299,37 +299,37 @@ function renderEmptyState() {
     box.innerHTML = `
       <div class="empty-box">
         <img class="empty-logo" src="favicon.svg" alt="">
-        <h2>Bienvenido a OsintHunter</h2>
-        <p>Investigación OSINT de escritorio 100 % local. Correlaciona alias, emails, teléfonos, nombres, RUT, patentes, dominios, IPs y carteras cripto en un grafo interactivo con confianza explicable.</p>
-        <div class="small muted">Prueba con un ejemplo o escribe tu objetivo a la izquierda:</div>
+        <h2>Welcome to OsintHunter</h2>
+        <p>100% local desktop OSINT investigation. Correlate aliases, emails, phones, names, RUT, license plates, domains, IPs and crypto wallets in an interactive graph with explainable confidence.</p>
+        <div class="small muted">Try an example or type your target on the left:</div>
         <div class="example-chips">
           <button type="button" class="example-chip" data-example="torvalds">👤 torvalds</button>
           <button type="button" class="example-chip" data-example="nic.cl">🌐 nic.cl</button>
           <button type="button" class="example-chip" data-example="1.1.1.1">🖧 1.1.1.1</button>
         </div>
         <div class="empty-actions">
-          <button type="button" class="primary small" data-empty-act="focus-search">Empezar investigación</button>
-          <button type="button" class="ghost small" data-empty-act="import-case">Importar caso JSON</button>
+          <button type="button" class="primary small" data-empty-act="focus-search">Start investigation</button>
+          <button type="button" class="ghost small" data-empty-act="import-case">Import JSON case</button>
         </div>
         <div class="welcome-notice">
-          <b>Uso responsable:</b> OsintHunter consulta únicamente fuentes públicas abiertas desde tu propio equipo. Úsalo con fines legítimos (auditoría propia, seguridad autorizada, periodismo o investigación académica).
+          <b>Responsible use:</b> OsintHunter queries only public open sources from your own computer. Use it for legitimate purposes (self-audit, authorized security, journalism or academic research).
         </div>
       </div>`;
   } else {
     box.innerHTML = `
       <div class="empty-box">
         <img class="empty-logo" src="favicon.svg" alt="">
-        <h2>Empieza la cacería</h2>
-        <p>Escribe un usuario, email, teléfono, nombre completo, RUT, patente, dominio, IP, URL, hash o cartera de criptomonedas. El tipo se detecta solo.</p>
-        <p class="muted small">Haz clic en un nodo para ver sus datos, doble clic para investigarlo, y pulsa <kbd class="kbd">Ctrl+K</kbd> para abrir la paleta de comandos.</p>
+        <h2>Start the hunt</h2>
+        <p>Type a username, email, phone, full name, RUT, license plate, domain, IP, URL, hash or crypto wallet. The type is detected automatically.</p>
+        <p class="muted small">Click a node to see its data, double-click to investigate it, and press <kbd class="kbd">Ctrl+K</kbd> to open the command palette.</p>
         <div class="example-chips">
           <button type="button" class="example-chip" data-example="torvalds">👤 torvalds</button>
           <button type="button" class="example-chip" data-example="nic.cl">🌐 nic.cl</button>
           <button type="button" class="example-chip" data-example="1.1.1.1">🖧 1.1.1.1</button>
         </div>
         <div class="empty-actions">
-          <button type="button" class="primary small" data-empty-act="focus-search">Nueva búsqueda (/)</button>
-          <button type="button" class="ghost small" data-empty-act="upload-image">Analizar imagen (EXIF / GPS)</button>
+          <button type="button" class="primary small" data-empty-act="focus-search">New search (/)</button>
+          <button type="button" class="ghost small" data-empty-act="upload-image">Analyze image (EXIF / GPS)</button>
         </div>
       </div>`;
   }
@@ -343,7 +343,7 @@ function renderLegend() {
     .map(([t, n]) => `<span class="chip ${S.hidden.has(t) ? "off" : ""}" data-type="${esc(t)}"><span class="dot" style="background:${typeInfo(t).color}"></span><span>${esc(typeInfo(t).label)}</span> ${n}</span>`)
     .join("");
   const gs = $("#graphStats");
-  if (gs) gs.textContent = S.entities.size ? `${S.entities.size} nodos · ${S.edges.length} conexiones` : "";
+  if (gs) gs.textContent = S.entities.size ? `${S.entities.size} nodes · ${S.edges.length} connections` : "";
   renderEmptyState();
 }
 const renderLegendSoon = debounce(renderLegend, 200);
@@ -377,13 +377,13 @@ document.addEventListener("click", (ev) => {
   }
 });
 
-// ---------------------------------------------------------------- casos
+// ---------------------------------------------------------------- cases
 async function loadCases(selectId) {
   S.cases = await api("/api/cases");
   const sel = $("#caseSelect");
   sel.innerHTML = S.cases.length
     ? S.cases.map((c) => `<option value="${c.id}">${esc(c.name)} (${c.entities})</option>`).join("")
-    : `<option value="">— Sin casos —</option>`;
+    : `<option value="">— No cases —</option>`;
   if (selectId) sel.value = String(selectId);
   else if (S.caseId) sel.value = String(S.caseId);
 }
@@ -433,20 +433,20 @@ function renderAll() {
   refreshView();
 }
 
-/** Cuentas de las que sólo se sabe que existen y cuya página aún no se leyó (misma regla que AccountPage.applies). */
+/** Accounts only known to exist whose page has not been read yet (same rule as AccountPage.applies). */
 const NO_PAGE_PLATFORMS = new Set(["Facebook", "LinkedIn", "Instagram", "TikTok", "X/Twitter", "Pinterest"]);
 function unreadAccounts() {
   const done = new Set(S.runs.filter((r) => r.module === "account_page" && r.status !== "error").map((r) => r.entity_id));
   return [...S.entities.values()].filter((e) => e.type === "account" && !done.has(e.id)
     && !NO_PAGE_PLATFORMS.has(e.attrs?.Plataforma)
-    && !["Nombre", "Nombre visible", "Nombre real", "_avatar"].some((k) => e.attrs?.[k]));
+    && !["Name", "Display name", "Real name", "_avatar"].some((k) => e.attrs?.[k]));
 }
 function updateReadBtn() {
   const n = S.caseId ? unreadAccounts().length : 0;
   const busy = [...S.running.keys()].some((k) => k.endsWith("|account_page"));
   $("#readBtn").classList.toggle("hidden", !n && !busy);
   $("#readBtn").disabled = busy;
-  $("#readBtn").textContent = busy ? "Leyendo perfiles…" : `Leer perfiles (${n})`;
+  $("#readBtn").textContent = busy ? "Reading profiles…" : `Read profiles (${n})`;
 }
 
 function refreshView() {
@@ -467,7 +467,7 @@ async function ensureCase(defaultName) {
 
 $("#caseSelect").addEventListener("change", (e) => openCase(e.target.value));
 $("#newCaseBtn").addEventListener("click", async () => {
-  const name = prompt("Nombre del nuevo caso:", "Investigación " + new Date().toLocaleDateString());
+  const name = prompt("Name of the new case:", "Investigation " + new Date().toLocaleDateString());
   if (name === null) return;
   const c = await api("/api/cases", { method: "POST", body: { name } });
   await loadCases(c.id);
@@ -477,7 +477,7 @@ $("#newCaseBtn").addEventListener("click", async () => {
 $("#renameCaseBtn").addEventListener("click", async () => {
   if (!S.caseId) return;
   const cur = S.cases.find((c) => c.id === S.caseId);
-  const name = prompt("Nuevo nombre:", cur?.name || "");
+  const name = prompt("New name:", cur?.name || "");
   if (!name) return;
   await api(`/api/cases/${S.caseId}`, { method: "PATCH", body: { name } });
   await loadCases();
@@ -486,16 +486,16 @@ $("#deleteCaseBtn").addEventListener("click", async () => {
   if (!S.caseId) return;
   await flushPendingDelete();
   const cur = S.cases.find((c) => c.id === S.caseId);
-  if (!confirm(`¿Eliminar el caso «${cur?.name}» y todos sus datos?`)) return;
+  if (!confirm(`Delete the case “${cur?.name}” and all its data?`)) return;
   await api(`/api/cases/${S.caseId}`, { method: "DELETE" });
   await loadCases();
   await openCase(S.cases[0]?.id ?? null);
 });
 
-// ---------------------------------------------------------------- búsqueda
+// ---------------------------------------------------------------- search
 function fillTypeSelect(detected) {
   const opts = Object.entries(S.types).filter(([, v]) => v.input);
-  const autoLabel = detected ? `Auto: ${typeInfo(detected).label}` : "Tipo: automático";
+  const autoLabel = detected ? `Auto: ${typeInfo(detected).label}` : "Type: automatic";
   const cur = $("#typeSelect").value;
   $("#typeSelect").innerHTML = `<option value="">${esc(autoLabel)}</option>` +
     opts.map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
@@ -504,7 +504,7 @@ function fillTypeSelect(detected) {
 const detectSoon = debounce(async () => {
   const v = $("#searchInput").value.trim();
   if (!v) return fillTypeSelect(null);
-  try { fillTypeSelect((await api("/api/detect", { method: "POST", body: { value: v } })).type); } catch { /* ignorar */ }
+  try { fillTypeSelect((await api("/api/detect", { method: "POST", body: { value: v } })).type); } catch { /* ignore */ }
 }, 250);
 $("#searchInput").addEventListener("input", detectSoon);
 
@@ -537,18 +537,18 @@ $("#imageInput").addEventListener("change", async (ev) => {
   ev.target.value = "";
   if (!file) return;
   try {
-    await ensureCase("Archivo " + file.name);
+    await ensureCase("File " + file.name);
     const fd = new FormData();
     fd.append("file", file);
     const res = await api(`/api/cases/${S.caseId}/upload`, { method: "POST", body: fd });
     await openCase(S.caseId);
     const eid = res?.result?.entity_id || res?.entity_id;
     if (eid) select(eid);
-    toast(`Archivo «${file.name}» analizado e incorporado al caso`, { type: "ok" });
+    toast(`File “${file.name}” analyzed and added to the case`, { type: "ok" });
   } catch (e) { toast(e.message, true); }
 });
 
-// ---------------------------------------------------------------- escaneos en vivo
+// ---------------------------------------------------------------- live scans
 async function startScan(eid, modules, depth) {
   const preset = modules ? null : ($("#presetSelect")?.value || "standard");
   const { job_id } = await api(`/api/cases/${S.caseId}/scan`, { method: "POST", body: { entity_id: eid, modules, depth, preset } });
@@ -580,12 +580,12 @@ function followJob(job_id) {
     if (S.jobs.get(job_id) === S.caseId) handleEvent(ev);
     if (ev.type === "done") {
       end();
-      toast(ev.analysis ? "Análisis del caso terminado"
-        : `Investigación terminada (${ev.scanned} ${ev.scanned === 1 ? "entidad analizada" : "entidades analizadas"})`);
+      toast(ev.analysis ? "Case analysis finished"
+        : `Investigation finished (${ev.scanned} ${ev.scanned === 1 ? "entity analyzed" : "entities analyzed"})`);
       loadCases();
     } else if (ev.type === "cancelled") {
       end();
-      toast("Investigación cancelada", { type: "info" });
+      toast("Investigation cancelled", { type: "info" });
       loadCases();
     } else if (ev.type === "error") {
       end();
@@ -608,24 +608,24 @@ $("#readBtn").addEventListener("click", async () => {
   if (!S.caseId) return;
   try {
     const { job_id } = await api(`/api/cases/${S.caseId}/read-accounts`, { method: "POST" });
-    toast("Leyendo la página pública de cada cuenta sin datos…", { type: "info" });
+    toast("Reading the public page of every account without data…", { type: "info" });
     followJob(job_id);
   } catch (e) { toast(e.message, true); }
 });
 
 $("#aiBtn").addEventListener("click", async () => {
-  if (!S.caseId || !S.entities.size) return toast("Primero investiga algo", { type: "info" });
-  if (!S.meta.ai_ready) { toast("Configura un proveedor de IA en Ajustes (Ollama local, Groq o Gemini son gratis)", { type: "info" }); return openSettings(); }
+  if (!S.caseId || !S.entities.size) return toast("Investigate something first", { type: "info" });
+  if (!S.meta.ai_ready) { toast("Set up an AI provider in Settings (local Ollama, Groq or Gemini are free)", { type: "info" }); return openSettings(); }
   try {
     const { job_id } = await api(`/api/cases/${S.caseId}/analyze`, { method: "POST", body: { ai: true } });
-    toast("La IA está comparando las cuentas…", { type: "info" });
+    toast("The AI is comparing the accounts…", { type: "info" });
     followJob(job_id);
   } catch (e) { toast(e.message, true); }
 });
 
 function updateJobStatus() {
   const active = S.jobs.size > 0;
-  $("#jobStatus").innerHTML = active ? `<span class="st-running">● trabajando</span>` : "";
+  $("#jobStatus").innerHTML = active ? `<span class="st-running">● working</span>` : "";
   const box = $("#scanProgress");
   if (!box) return;
   box.classList.toggle("hidden", !active);
@@ -691,7 +691,7 @@ function handleEvent(ev) {
   }
 }
 
-// ---------------------------------------------------------------- panel de fuentes
+// ---------------------------------------------------------------- sources panel
 const STATUS = {
   ok: ["✔", "st-ok"], empty: ["○", "st-empty"], skipped: ["!", "st-skipped"],
   cancelled: ["⊘", "st-skipped"], error: ["✖", "st-error"], running: ["●", "st-running"],
@@ -700,13 +700,13 @@ function renderSources() {
   const groups = new Map();
   const add = (eid, item) => { if (!groups.has(eid)) groups.set(eid, new Map()); groups.get(eid).set(item.module, item); };
   for (const r of S.runs) add(r.entity_id, r);
-  for (const k of S.running.keys()) { const [eid, module] = splitKey(k); add(eid, { module, status: "running", message: "Consultando…" }); }
-  if (!groups.size) { $("#sourcesList").innerHTML = `<div class="muted small">Aún no hay consultas.</div>`; return; }
+  for (const k of S.running.keys()) { const [eid, module] = splitKey(k); add(eid, { module, status: "running", message: "Querying…" }); }
+  if (!groups.size) { $("#sourcesList").innerHTML = `<div class="muted small">No lookups yet.</div>`; return; }
   const order = [...groups.keys()].reverse();
   $("#sourcesList").innerHTML = order.map((eid) => {
     const ent = S.entities.get(eid);
     const items = [...groups.get(eid).values()].sort((a, b) => (a.status === "running" ? -1 : 0) - (b.status === "running" ? -1 : 0));
-    const title = ent ? badge(ent.type) + " " + esc(ent.label) : eid === "case" ? "Análisis del caso" : esc(eid);
+    const title = ent ? badge(ent.type) + " " + esc(ent.label) : eid === "case" ? "Case analysis" : esc(eid);
     return `<div><div class="src-group-title" data-eid="${esc(eid)}">${title}</div>` +
       items.map((r) => {
         const [icon, cls] = STATUS[r.status] || ["?", ""];
@@ -722,7 +722,7 @@ $("#sourcesList").addEventListener("click", (ev) => {
   if (t && S.entities.has(t.dataset.eid)) select(t.dataset.eid, true);
 });
 
-// ---------------------------------------------------------------- panel de detalles
+// ---------------------------------------------------------------- details panel
 function select(id, center = false) {
   if (id && !isGroupId(id)) reveal(id);
   S.selected = id;
@@ -739,39 +739,39 @@ function fmtValue(v) {
   if (Array.isArray(v)) {
     if (!v.length) return "";
     const items = v.map((x) => `<li>${fmtValue(x)}</li>`).join("");
-    return v.length > 12 ? `<details><summary>${v.length} elementos</summary><ul>${items}</ul></details>` : `<ul>${items}</ul>`;
+    return v.length > 12 ? `<details><summary>${v.length} items</summary><ul>${items}</ul></details>` : `<ul>${items}</ul>`;
   }
   if (v && typeof v === "object") return `<ul>${Object.entries(v).map(([k, x]) => `<li><b>${esc(k)}:</b> ${fmtValue(x)}</li>`).join("")}</ul>`;
   if (typeof v === "string" && safeUrl(v)) return link(v);
   return esc(v);
 }
 
-const ANALYSIS_KEYS = new Set(["Confianza", "Nivel de confianza", "Señales", "IA: veredicto", "IA: motivo", "IA: resumen", "IA: modelo"]);
+const ANALYSIS_KEYS = new Set(["Confidence", "Confidence level", "Signals", "AI: verdict", "AI: reason", "AI: summary", "AI: model"]);
 const REVERSE_SEARCH = [
   ["Google Lens", "https://lens.google.com/uploadbyurl?url="],
-  ["Yandex Imágenes (el mejor para caras)", "https://yandex.com/images/search?rpt=imageview&url="],
+  ["Yandex Images (best for faces)", "https://yandex.com/images/search?rpt=imageview&url="],
   ["Bing Visual Search", "https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:"],
-  ["TinEye (coincidencias exactas)", "https://tineye.com/search?url="],
-  ["SauceNAO (avatares / arte / redes)", "https://saucenao.com/search.php?url="],
-  ["IQDB (ilustraciones / avatares)", "https://iqdb.org/?url="],
+  ["TinEye (exact matches)", "https://tineye.com/search?url="],
+  ["SauceNAO (avatars / art / networks)", "https://saucenao.com/search.php?url="],
+  ["IQDB (illustrations / avatars)", "https://iqdb.org/?url="],
   ["KarmaDecay (Reddit)", "https://karmadecay.com/search?q="],
   ["Baidu ShiTu", "https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&image="],
 ];
 const REVERSE_SEARCH_LOCAL = [
-  ["Google Lens (subir / Ctrl+V)", "https://lens.google.com/"],
-  ["Yandex Imágenes (subir / Ctrl+V)", "https://yandex.com/images/"],
-  ["Bing Visual Search (subir / Ctrl+V)", "https://www.bing.com/visualsearch"],
-  ["TinEye (subir)", "https://tineye.com/"],
-  ["SauceNAO (subir)", "https://saucenao.com/"],
-  ["IQDB (subir)", "https://iqdb.org/"],
-  ["PimEyes (rostros — manual)", "https://pimeyes.com/en"],
-  ["Baidu ShiTu (subir)", "https://image.baidu.com/"],
+  ["Google Lens (upload / Ctrl+V)", "https://lens.google.com/"],
+  ["Yandex Images (upload / Ctrl+V)", "https://yandex.com/images/"],
+  ["Bing Visual Search (upload / Ctrl+V)", "https://www.bing.com/visualsearch"],
+  ["TinEye (upload)", "https://tineye.com/"],
+  ["SauceNAO (upload)", "https://saucenao.com/"],
+  ["IQDB (upload)", "https://iqdb.org/"],
+  ["PimEyes (faces — manual)", "https://pimeyes.com/en"],
+  ["Baidu ShiTu (upload)", "https://image.baidu.com/"],
 ];
 
 function renderDorks(dorks) {
   const groups = new Map();
   for (const [label, url, group] of dorks) {
-    const g = group || "Búsquedas";
+    const g = group || "Searches";
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(link(url, label));
   }
@@ -779,15 +779,15 @@ function renderDorks(dorks) {
     `<details class="dork-group"${i === 0 ? " open" : ""}><summary>${esc(g)} <span class="muted">(${links.length})</span></summary><div class="linklist">${links.join("")}</div></details>`).join("");
 }
 
-const LINK_RELS = ["usa el alias", "alias de", "su cuenta", "es cuenta de", "es la misma persona", "familiar de",
-  "pareja de", "amigo de", "trabaja en", "estudió en", "vive en", "relacionado con"];
+const LINK_RELS = ["uses the alias", "alias of", "their account", "is account of", "is the same person", "relative of",
+  "partner of", "friend of", "works at", "studied at", "lives in", "related to"];
 
 function defaultRel(from, to) {
-  if (!to) return "relacionado con";
+  if (!to) return "related to";
   const pair = `${from.type}>${to.type}`;
-  return { "person>username": "usa el alias", "username>person": "alias de", "person>account": "su cuenta",
-    "account>person": "es cuenta de", "account>username": "es cuenta de", "person>person": "relacionado con",
-    "person>organization": "trabaja en", "person>location": "vive en", "username>username": "es la misma persona" }[pair] || "relacionado con";
+  return { "person>username": "uses the alias", "username>person": "alias of", "person>account": "their account",
+    "account>person": "is account of", "account>username": "is account of", "person>person": "related to",
+    "person>organization": "works at", "person>location": "lives in", "username>username": "is the same person" }[pair] || "related to";
 }
 
 function linkBox(ent) {
@@ -795,94 +795,94 @@ function linkBox(ent) {
     .sort((a, b) => (b.root - a.root) || a.type.localeCompare(b.type) || a.label.localeCompare(b.label));
   if (!others.length) return "";
   const opts = others.map((e) => `<option value="${esc(e.id)}">${e.root ? "★ " : ""}${esc(typeInfo(e.type).label)} · ${esc(short(e.label, 50))}</option>`).join("");
-  return `<details class="dork-group link-box"><summary>Vincular con otra entidad</summary>
-    <div class="muted small" style="margin-bottom:6px">Une a mano dos nodos que sabes que están relacionados (por ejemplo, el nombre con su alias).</div>
-    <label class="small">Con<select id="linkTarget">${opts}</select></label>
-    <label class="small">Relación<input id="linkRel" list="linkRels" value="${esc(defaultRel(ent, others[0]))}"></label>
+  return `<details class="dork-group link-box"><summary>Link to another entity</summary>
+    <div class="muted small" style="margin-bottom:6px">Manually join two nodes you know are related (for example, the name with its alias).</div>
+    <label class="small">With<select id="linkTarget">${opts}</select></label>
+    <label class="small">Relationship<input id="linkRel" list="linkRels" value="${esc(defaultRel(ent, others[0]))}"></label>
     <datalist id="linkRels">${LINK_RELS.map((r) => `<option value="${esc(r)}">`).join("")}</datalist>
-    <button class="primary small" data-act="link" style="margin-top:6px">Vincular</button></details>`;
+    <button class="primary small" data-act="link" style="margin-top:6px">Link</button></details>`;
 }
 
 function verdictBox(verdict, isAccount) {
   const btn = (v, text, cls) => `<button class="small ${verdict === v ? `on ${cls}` : "ghost"}" data-verdict="${v}">${text}</button>`;
-  const note = verdict === "confirmada"
-    ? (isAccount ? "Confirmada: cuenta con 100 de confianza y referencia para juzgar las demás." : "Confirmado por ti.")
-    : verdict === "descartada" ? "Descartada: queda atenuada y no cuenta en el análisis."
-    : "¿Es de la persona que investigas? Tu decisión manda sobre la puntuación automática.";
+  const note = verdict === "confirmed"
+    ? (isAccount ? "Confirmed: account with 100 confidence, used as reference to judge the others." : "Confirmed by you.")
+    : verdict === "discarded" ? "Discarded: it's dimmed and doesn't count in the analysis."
+    : "Does it belong to the person you're investigating? Your decision overrides the automatic score.";
   return `<div class="section verdict ${esc(verdict || "")}">
-    <div class="verdict-btns">${btn("confirmada", "✔ Es la persona", "yes")}${btn("descartada", "✕ No es", "no")}${btn("", "Sin revisar", "")}</div>
+    <div class="verdict-btns">${btn("confirmed", "✔ It's the person", "yes")}${btn("discarded", "✕ It isn't", "no")}${btn("", "Unreviewed", "")}</div>
     <div class="muted small">${note}</div></div>`;
 }
 
 function renderWebHits(hits, engine) {
-  const exact = hits.filter((h) => h.kind === "exacta");
-  const partial = hits.filter((h) => h.kind !== "exacta");
+  const exact = hits.filter((h) => h.kind === "exact");
+  const partial = hits.filter((h) => h.kind !== "exact");
   const item = (h, i) => {
     const inGraph = h.platform && S.entities.has(`account:${h.url.replace(/\/+$/, "").toLowerCase()}`);
     return `<div class="web-hit">
       <div>${h.platform ? `<span class="tag">${esc(h.platform)}</span> ` : ""}${link(h.url, h.title || h.url)}</div>
       ${h.snippet ? `<div class="muted small">${esc(h.snippet)}</div>` : ""}
       <div class="web-hit-foot">
-        ${h.kind !== "exacta" ? `<span class="muted small">Coincide: «${esc(h.variant)}»</span>` : "<span></span>"}
-        ${h.platform ? (inGraph ? `<span class="muted small">En el grafo</span>`
-          : `<button class="ghost small" data-webadd="${i}">Añadir al caso</button>`) : ""}
+        ${h.kind !== "exact" ? `<span class="muted small">Matches: “${esc(h.variant)}”</span>` : "<span></span>"}
+        ${h.platform ? (inGraph ? `<span class="muted small">In the graph</span>`
+          : `<button class="ghost small" data-webadd="${i}">Add to case</button>`) : ""}
       </div></div>`;
   };
   const group = (title, list, note, open) => list.length ? `<details class="dork-group"${open ? " open" : ""}>
       <summary>${esc(title)} <span class="muted">(${list.length})</span></summary>
       ${note ? `<div class="muted small" style="margin:4px 0">${esc(note)}</div>` : ""}
       ${list.map((h) => item(h, hits.indexOf(h))).join("")}</details>` : "";
-  return `<div class="section"><h4>Resultados web (${hits.length})</h4>
-    ${group("Con el nombre completo", exact, "", true)}
-    ${group("Coincidencias parciales", partial, "Aparece sólo una parte del nombre (por ejemplo, sin el segundo nombre). Puede ser la persona o un homónimo: revísalo antes de añadirlo.", !exact.length)}
-    ${engine ? `<div class="muted small" style="margin-top:4px">Buscado con ${esc(engine)}</div>` : ""}</div>`;
+  return `<div class="section"><h4>Web results (${hits.length})</h4>
+    ${group("With the full name", exact, "", true)}
+    ${group("Partial matches", partial, "Only part of the name appears (for example, without the middle name). It may be the person or a namesake: check it before adding it.", !exact.length)}
+    ${engine ? `<div class="muted small" style="margin-top:4px">Searched with ${esc(engine)}</div>` : ""}</div>`;
 }
 
 function renderDetails() {
   const box = $("#details");
   if (isGroupId(S.selected) && groupById(S.selected.slice(4))) return renderGroupDetails(box, groupById(S.selected.slice(4)));
   const ent = S.selected && S.entities.get(S.selected);
-  if (!ent) { box.innerHTML = `<div class="placeholder muted">Selecciona un nodo para ver sus datos.</div>`; return; }
+  if (!ent) { box.innerHTML = `<div class="placeholder muted">Select a node to see its data.</div>`; return; }
   const a = ent.attrs || {};
   const avatar = safeUrl(a._avatar);
   const canScan = typeInfo(ent.type).input;
   const rows = Object.entries(a).filter(([k, v]) => !k.startsWith("_") && !ANALYSIS_KEYS.has(k) && v !== null && v !== "")
     .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${fmtValue(v)}</td></tr>`).join("");
-  const level = a["Nivel de confianza"];
-  const confScore = Math.max(0, Math.min(100, Number(a.Confianza) || 0));
-  const confBox = (a.Confianza != null || a["IA: resumen"]) ? `<details class="det-sec" open>
-      <summary class="det-sec-title"><span>Señales de confianza</span></summary>
-      ${a.Confianza != null ? `<div class="conf-row"><span>Confianza <b>${esc(a.Confianza)}</b>/100</span><span class="conf ${esc(level)}">${esc(level)}</span></div>
+  const level = a["Confidence level"];
+  const confScore = Math.max(0, Math.min(100, Number(a.Confidence) || 0));
+  const confBox = (a.Confidence != null || a["AI: summary"]) ? `<details class="det-sec" open>
+      <summary class="det-sec-title"><span>Confidence signals</span></summary>
+      ${a.Confidence != null ? `<div class="conf-row"><span>Confidence <b>${esc(a.Confidence)}</b>/100</span><span class="conf ${esc(level)}">${esc(level)}</span></div>
       <div class="conf-meter"><div class="conf-meter-fill ${esc(level)}" style="width:${Math.max(4, confScore)}%"></div></div>
-      ${(a["Señales"] || []).length ? `<ul class="signals">${a["Señales"].map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
-      ${a["IA: veredicto"] ? `<div class="ai-box" style="margin-top:6px"><b>IA:</b> ${esc(a["IA: veredicto"])}${a["IA: motivo"] ? ` — ${esc(a["IA: motivo"])}` : ""}</div>` : ""}` : ""}
-      ${a["IA: resumen"] ? `<div class="ai-box" style="margin-top:6px"><div class="small muted">Resumen de la IA</div>${esc(a["IA: resumen"])}
-        ${a["IA: modelo"] ? `<div class="muted small" style="margin-top:4px">Modelo: ${esc(a["IA: modelo"])}</div>` : ""}</div>` : ""}
+      ${(a["Signals"] || []).length ? `<ul class="signals">${a["Signals"].map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+      ${a["AI: verdict"] ? `<div class="ai-box" style="margin-top:6px"><b>AI:</b> ${esc(a["AI: verdict"])}${a["AI: reason"] ? ` — ${esc(a["AI: reason"])}` : ""}</div>` : ""}` : ""}
+      ${a["AI: summary"] ? `<div class="ai-box" style="margin-top:6px"><div class="small muted">AI summary</div>${esc(a["AI: summary"])}
+        ${a["AI: model"] ? `<div class="muted small" style="margin-top:4px">Model: ${esc(a["AI: model"])}</div>` : ""}</div>` : ""}
     </details>` : "";
   const aiSummary = "";
   const isLocalImg = avatar && avatar.startsWith("/api/");
   const reverse = avatar ? (
     (isLocalImg
-      ? `<div class="muted small" style="margin-bottom:4px">Imagen local: pulsa <b>Copiar imagen</b> y pégala con <b>Ctrl+V</b> en cualquier motor:</div>
-         <button type="button" class="ghost small" id="copyImgBtn" data-imgurl="${esc(avatar)}" style="margin-bottom:6px">📋 Copiar imagen al portapapeles</button>
+      ? `<div class="muted small" style="margin-bottom:4px">Local image: press <b>Copy image</b> and paste it with <b>Ctrl+V</b> into any engine:</div>
+         <button type="button" class="ghost small" id="copyImgBtn" data-imgurl="${esc(avatar)}" style="margin-bottom:6px">📋 Copy image to clipboard</button>
          <div class="linklist">${REVERSE_SEARCH_LOCAL.map(([name, u]) => link(u, name)).join("")}</div>`
       : `<div class="linklist">${REVERSE_SEARCH.map(([name, base]) => link(base + encodeURIComponent(avatar), name)).join("")}</div>`)
     + `<div style="margin-top:8px">
-         <textarea id="revHitsInput" rows="2" placeholder="Pega URLs encontradas en Lens/Yandex/TinEye (una por línea)…" style="width:100%;font-size:12px"></textarea>
-         <button type="button" class="ghost small" id="revHitsAddBtn" data-eid="${esc(ent.id)}" style="margin-top:4px">+ Añadir hallazgos al grafo</button>
+         <textarea id="revHitsInput" rows="2" placeholder="Paste URLs found on Lens/Yandex/TinEye (one per line)…" style="width:100%;font-size:12px"></textarea>
+         <button type="button" class="ghost small" id="revHitsAddBtn" data-eid="${esc(ent.id)}" style="margin-top:4px">+ Add findings to the graph</button>
        </div>`
   ) : "";
   const links = [...(a._links || [])];
-  if (ent.type === "url" || ent.type === "account") links.unshift(["Abrir", ent.value]);
-  if (a._lat != null && a._lon != null) links.push(["Ver en Google Maps", `https://www.google.com/maps?q=${a._lat},${a._lon}`]);
+  if (ent.type === "url" || ent.type === "account") links.unshift(["Open", ent.value]);
+  if (a._lat != null && a._lon != null) links.push(["View on Google Maps", `https://www.google.com/maps?q=${a._lat},${a._lon}`]);
   const uniqLinks = links.filter((l, i) => safeUrl(l[1]) && links.findIndex((x) => x[1] === l[1]) === i);
   const plainLinks = uniqLinks.filter((l) => !(l[2] || []).length);
   const fillLinks = uniqLinks.filter((l) => (l[2] || []).length);
-  const fillBox = fillLinks.length ? `<div class="section"><h4>Consultas con captcha</h4>
-      <div class="muted small">Al abrir el sitio se copia el dato: pégalo con Ctrl+V, resuelve el captcha y consulta.</div>
+  const fillBox = fillLinks.length ? `<div class="section"><h4>Lookups with captcha</h4>
+      <div class="muted small">Opening the site copies the value: paste it with Ctrl+V, solve the captcha and search.</div>
       ${fillLinks.map((l) => `<div class="fill-link">
         <a href="${esc(safeUrl(l[1]))}" target="_blank" rel="noopener noreferrer" data-fillcopy="${esc(l[2][0][1])}">${esc(l[0])}</a>
-        <div class="fill-vals">${l[2].map(([k, v]) => `<button class="fill-val" data-copyval="${esc(v)}" title="Copiar">${esc(k)}: <b>${esc(v)}</b></button>`).join("")}</div>
+        <div class="fill-vals">${l[2].map(([k, v]) => `<button class="fill-val" data-copyval="${esc(v)}" title="Copy">${esc(k)}: <b>${esc(v)}</b></button>`).join("")}</div>
       </div>`).join("")}</div>` : "";
 
   const conns = [];
@@ -898,28 +898,28 @@ function renderDetails() {
   const deepMods = Object.values(S.modules).filter((m) => m.deep && m.inputs.includes(ent.type));
   const manual = ent.type === "username" ? manualChecks(ent) : [];
   const nUsers = [...S.entities.values()].filter((e) => e.type === "username").length;
-  const deepBox = deepMods.length ? `<div class="section deep-box"><h4>¿No encontraste mucho? Buscar a fondo</h4>
+  const deepBox = deepMods.length ? `<div class="section deep-box"><h4>Didn't find much? Deep search</h4>
       ${deepMods.map((m) => {
         const r = latest.get(m.name);
         const busy = S.running.has(`${ent.id}|${m.name}`);
         const retry = m.name === "retry_blocked";
         const label = retry && manual.length && !r ? `${m.title} (${manual.length})` : m.title;
-        return `<div class="deep-item"><button class="small" data-deep="${esc(m.name)}" ${busy ? "disabled" : ""}>${busy ? "Buscando…" : esc(label)}</button>
+        return `<div class="deep-item"><button class="small" data-deep="${esc(m.name)}" ${busy ? "disabled" : ""}>${busy ? "Searching…" : esc(label)}</button>
           <span class="muted small">${esc(r ? r.message || "" : m.description)}</span>
-          ${retry && nUsers > 1 ? `<button class="ghost small" data-deepall="${esc(m.name)}" title="Lo lanza a la vez en cada usuario del caso">En los ${nUsers} usuarios del caso</button>` : ""}</div>`;
+          ${retry && nUsers > 1 ? `<button class="ghost small" data-deepall="${esc(m.name)}" title="Runs it on every username in the case at once">On the case's ${nUsers} usernames</button>` : ""}</div>`;
       }).join("")}</div>` : "";
   const manualBox = manual.length ? `<div class="section"><details class="dork-group">
-      <summary>Revisar a mano (${manual.length})</summary>
-      <div class="muted small" style="margin:4px 0">Estos sitios bloquean a los programas, pero no a tu navegador. Ábrelos y marca si el perfil existe.</div>
-      <div class="variant-btns"><button class="ghost small" data-mcheck="*" data-exists="0">Descartar toda la lista</button></div>
+      <summary>Check by hand (${manual.length})</summary>
+      <div class="muted small" style="margin:4px 0">These sites block programs, but not your browser. Open them and mark whether the profile exists.</div>
+      <div class="variant-btns"><button class="ghost small" data-mcheck="*" data-exists="0">Dismiss the whole list</button></div>
       ${manual.map(([site, url]) => `<div class="manual-check">${link(url, site)}
-        <span class="variant-btns"><button class="ghost small" data-mcheck="${esc(site)}" data-exists="1">Existe</button><button class="ghost small" data-mcheck="${esc(site)}" data-exists="0">No existe</button><button class="ghost small" data-ignore-site="${esc(site)}" title="No volver a consultar ni mostrar este sitio en futuros escaneos">Silenciar</button></span></div>`).join("")}
+        <span class="variant-btns"><button class="ghost small" data-mcheck="${esc(site)}" data-exists="1">Exists</button><button class="ghost small" data-mcheck="${esc(site)}" data-exists="0">Doesn't exist</button><button class="ghost small" data-ignore-site="${esc(site)}" title="Never look up or show this site in future scans">Mute</button></span></div>`).join("")}
     </details></div>` : "";
   const fam = ent.type === "username" ? aliasFamilies().find((f) => f.ids.includes(ent.id)) : null;
-  const famBox = fam ? `<div class="section"><h4>Familia de alias «${esc(fam.root)}» (${fam.ids.length})</h4>
-      <div class="muted small">Parecen el mismo apodo escrito de distintas formas. «Variantes del usuario» prueba las combinaciones que faltan.</div>
+  const famBox = fam ? `<div class="section"><h4>Alias family “${esc(fam.root)}” (${fam.ids.length})</h4>
+      <div class="muted small">They look like the same nickname written in different ways. “Username variants” tries the missing combinations.</div>
       ${fam.ids.filter((id) => id !== ent.id).map((id) => `<div class="conn" data-goto="${esc(id)}"><span class="dot" style="background:${typeInfo("username").color}"></span>${esc(S.entities.get(id).label)}</div>`).join("")}
-      <div class="variant-btns"><button class="ghost small" data-act="aliasgroup">Agrupar la familia en una burbuja</button></div></div>` : "";
+      <div class="variant-btns"><button class="ghost small" data-act="aliasgroup">Group the family into a bubble</button></div></div>` : "";
   const variants = Object.entries(a._variantes || {});
   const variantItem = ([v, hits]) => {
     const inGraph = S.entities.has(`username:${v}`);
@@ -927,25 +927,25 @@ function renderDetails() {
     const who = hits.map((h) => h.name).find(Boolean);
     return `<div class="variant">
       <div class="variant-h"><b>${esc(v)}</b>${who ? ` <span class="muted">· ${esc(who)}</span>` : ""}
-        ${match ? `<div class="small" style="color:var(--accent)">El nombre coincide con «${esc(match)}», que ya está en el caso</div>` : ""}</div>
-      <div class="linklist">${hits.map((h) => link(h.url, (h.match ? "★ " : "") + h.platform + (h.followers != null ? ` (${h.followers} seguidores)` : "") + (h.private ? " · privada" : ""))).join("")}</div>
-      <div class="variant-btns">${inGraph ? `<span class="muted small">Ya está en el grafo</span>`
-        : `<button class="ghost small" data-varadd="${esc(v)}">Añadir al caso</button><button class="primary small" data-varscan="${esc(v)}">Investigar</button>`}</div>
+        ${match ? `<div class="small" style="color:var(--accent)">The name matches “${esc(match)}”, which is already in the case</div>` : ""}</div>
+      <div class="linklist">${hits.map((h) => link(h.url, (h.match ? "★ " : "") + h.platform + (h.followers != null ? ` (${h.followers} followers)` : "") + (h.private ? " · private" : ""))).join("")}</div>
+      <div class="variant-btns">${inGraph ? `<span class="muted small">Already in the graph</span>`
+        : `<button class="ghost small" data-varadd="${esc(v)}">Add to case</button><button class="primary small" data-varscan="${esc(v)}">Investigate</button>`}</div>
     </div>`;
   };
   const likelyVars = variants.filter(([, hits]) => hits.some((h) => h.match));
   const otherVars = variants.filter(([, hits]) => !hits.some((h) => h.match));
-  const variantBox = a._variantes_probadas ? `<div class="section"><h4>Variantes que existen (${variants.length} de ${esc(a._variantes_probadas)} probadas)</h4>
-      ${!variants.length ? `<div class="muted small">Ninguna existe en las redes probadas.</div>`
+  const variantBox = a._variantes_probadas ? `<div class="section"><h4>Variants that exist (${variants.length} of ${esc(a._variantes_probadas)} tried)</h4>
+      ${!variants.length ? `<div class="muted small">None exist on the networks tried.</div>`
         : likelyVars.length ? `${likelyVars.map(variantItem).join("")}
-          ${otherVars.length ? `<details class="dork-group"><summary>Otras, con nombres que no aparecen en el caso <span class="muted">(${otherVars.length})</span></summary>
+          ${otherVars.length ? `<details class="dork-group"><summary>Others, with names that don't appear in the case <span class="muted">(${otherVars.length})</span></summary>
             ${otherVars.map(variantItem).join("")}</details>` : ""}`
         : otherVars.map(variantItem).join("")}
-      ${(a._variantes_bloqueadas || []).length ? `<div class="muted small">No se pudo comprobar (la red limitó las consultas): ${esc(a._variantes_bloqueadas.join(", "))}. Reintenta más tarde.</div>` : ""}
-      <div class="muted small">Una variante puede ser de otra persona: compara el nombre y la foto antes de darla por buena.</div></div>` : "";
+      ${(a._variantes_bloqueadas || []).length ? `<div class="muted small">Couldn't check (the network rate-limited the lookups): ${esc(a._variantes_bloqueadas.join(", "))}. Try again later.</div>` : ""}
+      <div class="muted small">A variant may belong to someone else: compare the name and photo before accepting it.</div></div>` : "";
   const foldBtn = isFolded
-    ? `<button class="small" data-act="fold" title="Vuelve a mostrar lo que salió de este nodo">Desplegar resultados (${nFound})</button>`
-    : nFound >= 2 ? `<button class="ghost small" data-act="fold" title="Esconde lo que salió de este nodo y lo deja como un solo nodo marcado con ⊕">Plegar resultados (${nFound})</button>` : "";
+    ? `<button class="small" data-act="fold" title="Shows again what came from this node">Unfold results (${nFound})</button>`
+    : nFound >= 2 ? `<button class="ghost small" data-act="fold" title="Hides what came from this node and leaves it as a single node marked with ⊕">Fold results (${nFound})</button>` : "";
 
   box.innerHTML = `
     <div class="det-head">
@@ -957,13 +957,13 @@ function renderDetails() {
       </div>
     </div>
     <div class="det-actions">
-      ${canScan ? `<button class="primary small" data-act="scan">Investigar…</button>` : ""}
-      <button class="ghost small" data-act="copy">Copiar</button>
-      <button class="ghost small" data-act="focus">Centrar</button>
-      <button class="ghost small danger" data-act="delete">Eliminar</button>
-      ${conns.some((c) => c[0] === "→") ? `<button class="ghost small" data-act="selfound" title="Selecciona todo lo que salió de este nodo y no está conectado con nada más, para borrarlo de una vez">Seleccionar sus resultados</button>` : ""}
+      ${canScan ? `<button class="primary small" data-act="scan">Investigate…</button>` : ""}
+      <button class="ghost small" data-act="copy">Copy</button>
+      <button class="ghost small" data-act="focus">Center</button>
+      <button class="ghost small danger" data-act="delete">Delete</button>
+      ${conns.some((c) => c[0] === "→") ? `<button class="ghost small" data-act="selfound" title="Selects everything that came from this node and isn't connected to anything else, to delete it at once">Select its results</button>` : ""}
       ${foldBtn}
-      ${myGroup ? `<button class="ghost small" data-act="leavegroup">Sacar de «${esc(short(myGroup.name, 24))}»</button>` : ""}
+      ${myGroup ? `<button class="ghost small" data-act="leavegroup">Remove from “${esc(short(myGroup.name, 24))}”</button>` : ""}
     </div>
     ${ent.root ? "" : verdictBox(a._verdict, ent.type === "account")}
     ${famBox}
@@ -972,26 +972,26 @@ function renderDetails() {
     ${manualBox}
     ${aiSummary}
     ${confBox}
-    ${rows ? `<details class="det-sec" open><summary class="det-sec-title"><span>Identidad y datos</span></summary><table class="attrs">${rows}</table></details>` : ""}
-    ${(plainLinks.length || fillBox || reverse) ? `<details class="det-sec" open><summary class="det-sec-title"><span>Enlaces</span></summary>
+    ${rows ? `<details class="det-sec" open><summary class="det-sec-title"><span>Identity and data</span></summary><table class="attrs">${rows}</table></details>` : ""}
+    ${(plainLinks.length || fillBox || reverse) ? `<details class="det-sec" open><summary class="det-sec-title"><span>Links</span></summary>
       ${plainLinks.length ? `<div class="linklist">${plainLinks.map((l) => link(l[1], l[0])).join("")}</div>` : ""}
       ${fillBox}
-      ${reverse ? `<div class="section"><h4>Buscar esta foto en otros sitios</h4><div class="linklist">${reverse}</div></div>` : ""}
+      ${reverse ? `<div class="section"><h4>Search this photo on other sites</h4><div class="linklist">${reverse}</div></div>` : ""}
     </details>` : ""}
     ${(a._web || []).length ? renderWebHits(a._web, a._web_engine) : ""}
-    ${(a._candidatos || []).length ? `<div class="section"><h4>Usuarios probables</h4>${a._candidatos.map((c) =>
-      `<div class="cand"><span>${esc(c)}</span><button class="ghost small" data-cand="${esc(c)}">Investigar</button></div>`).join("")}</div>` : ""}
-    ${(a._dorks || []).length ? `<div class="section"><h4>Dorks de búsqueda (${a._dorks.length})</h4>${renderDorks(a._dorks)}</div>` : ""}
-    ${conns.length ? `<details class="det-sec" open><summary class="det-sec-title"><span>Conexiones (${conns.length})</span></summary>${conns.slice(0, 150).map(([dir, rel, o, e]) =>
+    ${(a._candidatos || []).length ? `<div class="section"><h4>Likely usernames</h4>${a._candidatos.map((c) =>
+      `<div class="cand"><span>${esc(c)}</span><button class="ghost small" data-cand="${esc(c)}">Investigate</button></div>`).join("")}</div>` : ""}
+    ${(a._dorks || []).length ? `<div class="section"><h4>Search dorks (${a._dorks.length})</h4>${renderDorks(a._dorks)}</div>` : ""}
+    ${conns.length ? `<details class="det-sec" open><summary class="det-sec-title"><span>Connections (${conns.length})</span></summary>${conns.slice(0, 150).map(([dir, rel, o, e]) =>
       `<div class="conn" data-goto="${esc(o.id)}">${dir} <span class="dot" style="background:${typeInfo(o.type).color}"></span>${esc(short(o.label, 44))} <span class="rel">${esc(rel)}</span>${e.source === "manual"
-        ? `<button class="ghost small unlink" title="Quitar este vínculo" data-unlink="${S.edges.indexOf(e)}">✕</button>` : ""}</div>`).join("")}</details>` : ""}
+        ? `<button class="ghost small unlink" title="Remove this link" data-unlink="${S.edges.indexOf(e)}">✕</button>` : ""}</div>`).join("")}</details>` : ""}
     ${linkBox(ent)}
-    ${(latest.size || (a._fuentes || []).length) ? `<details class="det-sec" open><summary class="det-sec-title"><span>Fuentes</span></summary>
+    ${(latest.size || (a._fuentes || []).length) ? `<details class="det-sec" open><summary class="det-sec-title"><span>Sources</span></summary>
       ${latest.size ? [...latest.values()].map((r) => {
         const [icon, cls] = STATUS[r.status] || ["?", ""];
         return `<div class="src"><span class="${cls}">${icon}</span><span>${esc(S.modules[r.module]?.title || r.module)}</span><span class="msg">${esc(r.message || "")}</span></div>`;
       }).join("") : ""}
-      ${(a._fuentes || []).length ? `<div class="muted small" style="margin-top:6px">Datos aportados por: ${esc(a._fuentes.join(", "))}</div>` : ""}
+      ${(a._fuentes || []).length ? `<div class="muted small" style="margin-top:6px">Data provided by: ${esc(a._fuentes.join(", "))}</div>` : ""}
     </details>` : ""}
   `;
 }
@@ -1015,10 +1015,10 @@ $("#details").addEventListener("click", async (ev) => {
   if (!ent) return;
   const fillCopy = ev.target.closest("[data-fillcopy]")?.dataset.fillcopy;
   if (fillCopy) {
-    return toast(await copyText(fillCopy) ? `Copiado «${fillCopy}»: pégalo en el formulario con Ctrl+V` : "No se pudo copiar");
+    return toast(await copyText(fillCopy) ? `Copied “${fillCopy}”: paste it into the form with Ctrl+V` : "Could not copy");
   }
   const copyVal = ev.target.closest("[data-copyval]")?.dataset.copyval;
-  if (copyVal != null) return toast(await copyText(copyVal) ? `Copiado «${copyVal}»` : "No se pudo copiar");
+  if (copyVal != null) return toast(await copyText(copyVal) ? `Copied “${copyVal}”` : "Could not copy");
   const act = ev.target.closest("[data-act]")?.dataset.act;
   const goto = ev.target.closest("[data-goto]")?.dataset.goto;
   const cand = ev.target.closest("[data-cand]")?.dataset.cand;
@@ -1030,17 +1030,17 @@ $("#details").addEventListener("click", async (ev) => {
     S.edges.splice(+unlink, 1);
     cy.getElementById(`${e.src}→${e.dst}|${e.label}`).remove();
     renderDetails();
-    return toast("Vínculo quitado");
+    return toast("Link removed");
   }
   if (goto) return select(goto, true);
   if (act === "link") {
     const dst = $("#linkTarget").value;
-    const label = $("#linkRel").value.trim() || "relacionado con";
+    const label = $("#linkRel").value.trim() || "related to";
     const e = await api(`/api/cases/${S.caseId}/edges`, { method: "POST", body: { src: ent.id, dst, label } });
     addEdge(e);
     scheduleLayout();
     renderDetails();
-    return toast(`Vinculado: ${short(ent.label, 30)} ${label} ${short(S.entities.get(dst)?.label || "", 30)}`);
+    return toast(`Linked: ${short(ent.label, 30)} ${label} ${short(S.entities.get(dst)?.label || "", 30)}`);
   }
   const verdictBtn = ev.target.closest("[data-verdict]");
   if (verdictBtn) {
@@ -1051,26 +1051,26 @@ $("#details").addEventListener("click", async (ev) => {
     renderDetails();
     refreshViewSoon();
     const others = res.entities.filter((e2) => e2.id !== ent.id).length;
-    return toast(v ? `Marcada como ${v === "confirmada" ? "suya" : "de otra persona"}` + (others ? ` · ${others} cuentas recalculadas` : "") : "Marca quitada");
+    return toast(v ? `Marked as ${v === "confirmed" ? "theirs" : "someone else's"}` + (others ? ` · ${others} accounts recalculated` : "") : "Mark removed");
   }
   const webadd = ev.target.closest("[data-webadd]")?.dataset.webadd;
   if (webadd != null) {
     const h = (ent.attrs._web || [])[+webadd];
     if (!h) return;
     const exact = h.kind === "exacta";
-    const rel = exact ? "posible perfil (nombre completo)" : "posible perfil (nombre parcial)";
+    const rel = exact ? "possible profile (full name)" : "possible profile (partial name)";
     const e2 = await api(`/api/cases/${S.caseId}/entities`, { method: "POST", body: {
       value: h.url, type: "account", parent: ent.id, rel,
-      attrs: { Plataforma: h.platform, Usuario: h.user, "Título": h.title, "Descripción": h.snippet || null,
-        "Verificación": exact ? "Búsqueda web: perfil con el nombre completo" : `Búsqueda web: coincidencia parcial («${h.variant}»)`,
-        _links: [["Abrir perfil", h.url]], _fuentes: ["Añadido a mano desde la búsqueda web"] },
+      attrs: { Platform: h.platform, Username: h.user, "Title": h.title, "Description": h.snippet || null,
+        "Verification": exact ? "Web search: profile with the full name" : `Web search: partial match (“${h.variant}”)`,
+        _links: [["Open profile", h.url]], _fuentes: ["Added by hand from the web search"] },
     } });
     upsertNode(e2, ent.id);
     addEdge({ src: ent.id, dst: e2.id, label: rel, source: "manual" });
     renderLegend();
     scheduleLayout();
     renderDetails();
-    return toast("Perfil añadido al caso");
+    return toast("Profile added to the case");
   }
   const deep = ev.target.closest("[data-deep]")?.dataset.deep;
   if (deep) {
@@ -1080,9 +1080,9 @@ $("#details").addEventListener("click", async (ev) => {
   const deepAll = ev.target.closest("[data-deepall]")?.dataset.deepall;
   if (deepAll) {
     const users = [...S.entities.values()].filter((e) => e.type === "username" && !S.running.has(`${e.id}|${deepAll}`));
-    if (!users.length || !confirm(`¿Reintentar lo bloqueado en los ${users.length} usuarios? Puede tardar unos minutos.`)) return;
+    if (!users.length || !confirm(`Retry what was blocked on the ${users.length} usernames? It may take a few minutes.`)) return;
     for (const u of users) { try { await startScan(u.id, [deepAll], 0); } catch (e) { toast(e.message, true); } }
-    toast(`Reintentando en ${users.length} usuarios`);
+    toast(`Retrying on ${users.length} usernames`);
     return renderDetails();
   }
   const ign = ev.target.closest("[data-ignore-site]");
@@ -1093,36 +1093,36 @@ $("#details").addEventListener("click", async (ev) => {
       { method: "POST", body: { site, exists: false } });
     for (const e2 of res.entities) upsertNode(e2, ent.id);
     renderDetails();
-    return toast(`${site} silenciado permanentemente`);
+    return toast(`${site} permanently muted`);
   }
   const mcheck = ev.target.closest("[data-mcheck]");
   if (mcheck) {
     const exists = mcheck.dataset.exists === "1";
-    if (mcheck.dataset.mcheck === "*" && !confirm(`¿Quitar los ${manualChecks(ent).length} sitios de la lista?`)) return;
+    if (mcheck.dataset.mcheck === "*" && !confirm(`Remove the ${manualChecks(ent).length} sites from the list?`)) return;
     const res = await api(`/api/cases/${S.caseId}/manual-check/${encodeURIComponent(ent.id)}`,
       { method: "POST", body: { site: mcheck.dataset.mcheck, exists } });
     for (const e2 of res.entities) upsertNode(e2, ent.id);
     if (res.edge) { addEdge(res.edge); renderLegend(); scheduleLayout(); }
     renderDetails();
-    if (mcheck.dataset.mcheck === "*") return toast("Lista vaciada");
-    return toast(exists ? `Cuenta de ${mcheck.dataset.mcheck} añadida al caso` : `${mcheck.dataset.mcheck} descartado`);
+    if (mcheck.dataset.mcheck === "*") return toast("List cleared");
+    return toast(exists ? `${mcheck.dataset.mcheck} account added to the case` : `${mcheck.dataset.mcheck} ruled out`);
   }
   const variant = ev.target.closest("[data-varadd], [data-varscan]");
   if (variant) {
     const v = variant.dataset.varadd ?? variant.dataset.varscan;
     const hits = (ent.attrs._variantes || {})[v] || [];
-    const rel = "posible variante";
+    const rel = "possible variant";
     const e2 = await api(`/api/cases/${S.caseId}/entities`, { method: "POST", body: {
       value: v, type: "username", parent: ent.id, rel,
-      attrs: { "Variante de": ent.value, "Existe en": hits.map((h) => h.platform).join(", ") || null,
-        _fuentes: ["Variantes del usuario"] },
+      attrs: { "Variant of": ent.value, "Exists on": hits.map((h) => h.platform).join(", ") || null,
+        _fuentes: ["Username variants"] },
     } });
     upsertNode(e2, ent.id);
     addEdge({ src: ent.id, dst: e2.id, label: rel, source: "manual" });
     renderLegend();
     scheduleLayout();
     renderDetails();
-    if (variant.dataset.varscan == null) return toast(`«${v}» añadido al caso`);
+    if (variant.dataset.varscan == null) return toast(`“${v}” added to the case`);
     return startScan(e2.id, null, 0);
   }
   if (cand) {
@@ -1133,7 +1133,7 @@ $("#details").addEventListener("click", async (ev) => {
     return startScan(e2.id, null, 0);
   }
   if (act === "scan") openPivot(ent.id);
-  if (act === "copy") toast(await copyText(ent.value) ? "Copiado" : "No se pudo copiar");
+  if (act === "copy") toast(await copyText(ent.value) ? "Copied" : "Could not copy");
   if (act === "focus") select(ent.id, true);
   if (act === "delete") return deleteMany([ent.id]);
   if (act === "fold") return toggleFold(ent.id);
@@ -1141,29 +1141,29 @@ $("#details").addEventListener("click", async (ev) => {
     const fam = aliasFamilies().find((f) => f.ids.includes(ent.id));
     if (!fam) return;
     const g = aliasGroup(fam);
-    return layoutChanged(`Burbuja «${g.name}» creada`);
+    return layoutChanged(`Bubble “${g.name}” created`);
   }
   if (act === "leavegroup") {
     for (const g of S.layout.groups) if (g.members) g.members = g.members.filter((x) => x !== ent.id);
-    return layoutChanged("Sacado de la burbuja");
+    return layoutChanged("Removed from the bubble");
   }
   if (act === "selfound") {
     const ids = foundBy(ent.id);
-    if (!ids.length) return toast("No hay resultados que dependan sólo de este nodo");
+    if (!ids.length) return toast("No results depend only on this node");
     cy.nodes().unselect();
     ids.forEach((id) => cy.getElementById(id).select());
-    return toast(`${ids.length} nodos seleccionados: pulsa «Eliminar» en la barra o la tecla Supr`);
+    return toast(`${ids.length} nodes selected: press “Delete” in the bar or the Del key`);
   }
 });
 
-// ---------------------------------------------------------------- borrado en lote
+// ---------------------------------------------------------------- batch deletion
 function degreeMap() {
   const d = {};
   for (const e of S.edges) { d[e.src] = (d[e.src] || 0) + 1; d[e.dst] = (d[e.dst] || 0) + 1; }
   return d;
 }
 
-/** Nodos que salieron de este (siguiendo sus flechas) y que no están conectados con nada más del caso. */
+/** Nodes that came out of this one (following its arrows) and are not connected to anything else in the case. */
 function foundBy(startId, includeConfirmed = false) {
   const out = new Map(), nb = new Map();
   for (const e of S.edges) {
@@ -1174,7 +1174,7 @@ function foundBy(startId, includeConfirmed = false) {
       nb.get(a).add(b);
     }
   }
-  const keep = (id) => { const e = S.entities.get(id); return !e || e.root || (!includeConfirmed && e.attrs?._verdict === "confirmada"); };
+  const keep = (id) => { const e = S.entities.get(id); return !e || e.root || (!includeConfirmed && e.attrs?._verdict === "confirmed"); };
   const set = new Set();
   const queue = [startId];
   while (queue.length) {
@@ -1225,14 +1225,14 @@ window.addEventListener("beforeunload", () => {
 
 async function deleteMany(ids) {
   ids = [...new Set(ids)].filter((id) => S.entities.has(id));
-  if (!ids.length) return toast("No hay nada que eliminar", { type: "info" });
+  if (!ids.length) return toast("Nothing to delete", { type: "info" });
   const ents = ids.map((id) => S.entities.get(id));
   const roots = ents.filter((e) => e.root).length;
-  const confirmed = ents.filter((e) => e.attrs?._verdict === "confirmada").length;
+  const confirmed = ents.filter((e) => e.attrs?._verdict === "confirmed").length;
   if (roots || confirmed) {
-    const warn = [roots && `${roots} objetivo(s) que buscaste`, confirmed && `${confirmed} confirmada(s) por ti`].filter(Boolean);
-    const msg = ids.length === 1 ? `¿Eliminar «${ents[0].label}» del caso?`
-      : `¿Eliminar ${ids.length} nodos del caso?` + (warn.length ? `\n\nIncluye ${warn.join(" y ")}.` : "");
+    const warn = [roots && `${roots} target(s) you searched`, confirmed && `${confirmed} confirmed by you`].filter(Boolean);
+    const msg = ids.length === 1 ? `Delete “${ents[0].label}” from the case?`
+      : `Delete ${ids.length} nodes from the case?` + (warn.length ? `\n\nIt includes ${warn.join(" and ")}.` : "");
     if (!confirm(msg)) return;
   }
 
@@ -1273,7 +1273,7 @@ async function deleteMany(ids) {
     applyGrouping();
     saveLayout();
     renderAll();
-    toast("Borrado deshecho", { type: "ok" });
+    toast("Deletion undone", { type: "ok" });
   };
 
   const pd = {
@@ -1283,10 +1283,10 @@ async function deleteMany(ids) {
     toastHandle: null,
   };
   S.pendingDelete = pd;
-  pd.toastHandle = toast(`${ids.length} nodos eliminados`, {
+  pd.toastHandle = toast(`${ids.length} nodes deleted`, {
     type: "info",
     duration: 5000,
-    actionText: "Deshacer",
+    actionText: "Undo",
     onAction: undo,
   });
 }
@@ -1295,7 +1295,7 @@ function updateSelBar() {
   const n = cy ? cy.nodes(":selected").length : 0;
   $("#selBar").classList.toggle("hidden", n < 2);
   $("#selHint").classList.toggle("hidden", n >= 2);
-  $("#selCount").textContent = `${n} seleccionados`;
+  $("#selCount").textContent = `${n} selected`;
 }
 let selBarTimer;
 function updateSelBarSoon() { clearTimeout(selBarTimer); selBarTimer = setTimeout(updateSelBar, 50); }
@@ -1308,7 +1308,7 @@ document.addEventListener("keydown", (ev) => {
   if (ids.length) deleteMany(ids);
 });
 
-// ---------------------------------------------------------------- burbujas y nodos plegados
+// ---------------------------------------------------------------- bubbles and folded nodes
 const GROUP_COLORS = ["#7aa2f7", "#9ece6a", "#bb9af7", "#7dcfff", "#f7768e", "#e0af68", "#2ac3de", "#73daca"];
 const grpNode = (gid) => `grp:${gid}`;
 const isGroupId = (id) => typeof id === "string" && id.startsWith("grp:");
@@ -1317,7 +1317,7 @@ const saveLayout = debounce(() => {
   if (S.caseId) api(`/api/cases/${S.caseId}`, { method: "PATCH", body: { layout: S.layout } }).catch(() => {});
 }, 500);
 
-/** Cuentas que salieron sólo de este usuario. */
+/** Accounts that came out only from this username. */
 function accountsOf(uid) {
   const inc = new Map();
   for (const e of S.edges) { if (!inc.has(e.dst)) inc.set(e.dst, new Set()); inc.get(e.dst).add(e.src); }
@@ -1325,7 +1325,7 @@ function accountsOf(uid) {
     && [...inc.get(e.dst)].every((s) => s === uid)).map((e) => e.dst))];
 }
 
-/** Para cada nodo, la búsqueda (raíz) de la que salió; null si salió de varias. */
+/** For each node, the search (root) it came out of; null if it came out of several. */
 function treeOwners() {
   const out = new Map();
   for (const e of S.edges) { if (!out.has(e.src)) out.set(e.src, []); out.get(e.src).push(e.dst); }
@@ -1346,7 +1346,7 @@ function treeOwners() {
   return owner;
 }
 
-/** Miembros de cada burbuja: las hechas a mano mandan sobre las automáticas. */
+/** Members of each bubble: the hand-made ones override the automatic ones. */
 function groupMembers() {
   const of = new Map();
   const members = new Map(S.layout.groups.map((g) => [g.id, []]));
@@ -1409,7 +1409,7 @@ function applyGrouping() {
       const gn = grpNode(g.id);
       const mem = members.get(g.id);
       const data = { id: gn, isGroup: true, color: g.color, shape: "round-rectangle", size: 64,
-        short: g.collapsed ? `${short(I18N.tr(g.name), 30)} · ${mem.length}` : short(I18N.tr(g.name), 40) };
+        short: g.collapsed ? `${short(g.name, 30)} · ${mem.length}` : short(g.name, 40) };
       const n = cy.getElementById(gn);
       if (n.length) n.data(data);
       else cy.add({ group: "nodes", data, position: centroid(mem) });
@@ -1437,14 +1437,14 @@ function applyGrouping() {
       meta.set(k, { a, b, n: (meta.get(k)?.n || 0) + 1 });
     }
     for (const [id, m] of meta) {
-      cy.add({ group: "edges", classes: "meta", data: { id, source: m.a, target: m.b, label: I18N.tr(m.n > 1 ? `${m.n} vínculos` : "vínculo") } });
+      cy.add({ group: "edges", classes: "meta", data: { id, source: m.a, target: m.b, label: m.n > 1 ? `${m.n} links` : "link" } });
     }
   });
   if (isGroupId(S.selected) && !groupById(S.selected.slice(4))) select(null);
 }
 const applyGroupingSoon = debounce(applyGrouping, 300);
 
-/** Si el nodo está escondido dentro de algo plegado, lo despliega. */
+/** If the node is hidden inside something folded, unfolds it. */
 function reveal(id) {
   let changed = false;
   for (let guard = 0; S.hiddenBy.has(id) && guard < 20; guard++) {
@@ -1469,14 +1469,14 @@ function toggleFold(id) {
   const i = S.layout.collapsed.indexOf(id);
   if (i >= 0) S.layout.collapsed.splice(i, 1);
   else S.layout.collapsed.push(id);
-  layoutChanged(i >= 0 ? "Resultados desplegados" : "Resultados plegados: el nodo queda marcado con ⊕");
+  layoutChanged(i >= 0 ? "Results unfolded" : "Results folded: the node is marked with ⊕");
 }
 
 function toggleGroup(gid) {
   const g = groupById(gid);
   if (!g) return;
   g.collapsed = !g.collapsed;
-  layoutChanged(g.collapsed ? `Burbuja «${g.name}» plegada` : `Burbuja «${g.name}» desplegada`);
+  layoutChanged(g.collapsed ? `Bubble “${g.name}” folded` : `Bubble “${g.name}” unfolded`);
 }
 
 function newGroup(props) {
@@ -1488,12 +1488,12 @@ function newGroup(props) {
 }
 
 const GROUP_KIND = {
-  tree: "Todo lo que salió de esta búsqueda; se actualiza sola con los nuevos resultados.",
-  accounts: "Cuentas encontradas sólo para este usuario; se actualiza sola.",
-  alias: "Alias que parecen el mismo apodo escrito de distintas formas, con sus cuentas.",
+  tree: "Everything that came from this search; it updates itself with new results.",
+  accounts: "Accounts found only for this username; it updates itself.",
+  alias: "Aliases that look like the same nickname written in different ways, with their accounts.",
 };
 
-// ---------------------------------------------------------------- familias de alias (misma lógica que app/modules/username.py)
+// ---------------------------------------------------------------- alias families (same logic as app/modules/username.py)
 const ALIAS_PRE = ["private", "priv", "official", "oficial", "real", "its", "iam", "the", "soy", "not"];
 const ALIAS_SUF = ["private", "priv", "official", "oficial", "real", "backup", "bkp", "alt", "spam", "fake", "xx"];
 const ALIAS_LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s" };
@@ -1535,7 +1535,7 @@ function aliasCommon(a, b) {
   return best;
 }
 
-/** Familias (de 2 o más) entre los usuarios del caso: [{root, ids}]. */
+/** Families (of 2 or more) among the case usernames: [{root, ids}]. */
 function aliasFamilies() {
   const users = [...S.entities.values()].filter((e) => e.type === "username" && aliasKey(e.value));
   const keys = users.map((e) => aliasKey(e.value));
@@ -1561,12 +1561,12 @@ function aliasGroup(fam) {
   const ids = [...new Set(fam.ids.flatMap((id) => [id, ...accountsOf(id)]))];
   const set = new Set(ids);
   for (const g of S.layout.groups) if (g.members) g.members = g.members.filter((x) => !set.has(x));
-  return newGroup({ name: `Alias «${fam.root}»`, kind: "alias", members: ids });
+  return newGroup({ name: `Alias “${fam.root}”`, kind: "alias", members: ids });
 }
 
 const BLOCKED_PROFILE_URLS = { Instagram: "https://www.instagram.com/{}/", TikTok: "https://www.tiktok.com/@{}" };
 
-/** Sitios que no se pudieron comprobar solos: [[sitio, url]]. */
+/** Sites that could not be checked on their own: [[site, url]]. */
 function manualChecks(ent) {
   const a = ent.attrs || {};
   const prof = (a._bloq_perfiles || []).filter((p) => BLOCKED_PROFILE_URLS[p])
@@ -1574,7 +1574,7 @@ function manualChecks(ent) {
   const rank = (s) => { const i = MANUAL_FIRST.indexOf(s.toLowerCase()); return i < 0 ? 999 : i; };
   return [...prof, ...Object.entries(a._bloq_sitios || {}).sort((x, y) => rank(x[0]) - rank(y[0]) || x[0].localeCompare(y[0]))];
 }
-/** Redes donde suele estar una persona corriente: van primero en «Revisar a mano». */
+/** Networks where an ordinary person is likely to be: they come first in “Check by hand”. */
 const MANUAL_FIRST = ["pinterest", "tumblr", "vsco", "wattpad", "spotify", "soundcloud", "linktree", "deviantart", "letterboxd",
   "archive of our own", "fandom", "9gag", "smule", "mydramalist", "artstation", "behance", "kofi", "redbubble", "xbox gamertag",
   "psnprofiles.com", "fortnitetracker", "osu!", "exophase", "curseforge", "musescore", "discogs", "rate your music", "rumble",
@@ -1588,20 +1588,20 @@ function renderGroupDetails(box, g) {
   ents.forEach((e) => (counts[e.type] = (counts[e.type] || 0) + 1));
   box.innerHTML = `
     <div class="det-head"><div style="min-width:0">
-      <span class="badge" style="background:${esc(g.color)}">Burbuja</span>
+      <span class="badge" style="background:${esc(g.color)}">Bubble</span>
       <div class="det-title">${esc(g.name)}</div>
-      <div class="det-value">${ents.length} nodos${g.collapsed ? " · plegada" : ""}</div></div></div>
+      <div class="det-value">${ents.length} nodes${g.collapsed ? " · folded" : ""}</div></div></div>
     <div class="det-actions">
-      <button class="primary small" data-gact="toggle">${g.collapsed ? "Desplegar" : "Plegar"}</button>
-      <button class="ghost small" data-gact="rename">Renombrar</button>
-      <button class="ghost small" data-gact="select">Seleccionar sus nodos</button>
-      <button class="ghost small danger" data-gact="ungroup">Quitar burbuja</button>
+      <button class="primary small" data-gact="toggle">${g.collapsed ? "Unfold" : "Fold"}</button>
+      <button class="ghost small" data-gact="rename">Rename</button>
+      <button class="ghost small" data-gact="select">Select its nodes</button>
+      <button class="ghost small danger" data-gact="ungroup">Remove bubble</button>
     </div>
-    <div class="section muted small">${esc(GROUP_KIND[g.kind] || "Creada a mano: añade nodos seleccionándolos y pulsando «Agrupar en burbuja».")}
-      Doble clic en la burbuja la pliega o despliega.</div>
-    <div class="section"><h4>Contenido</h4><div>${Object.entries(counts).sort((a, b) => b[1] - a[1])
+    <div class="section muted small">${esc(GROUP_KIND[g.kind] || "Created by hand: add nodes by selecting them and pressing “Group into bubble”.")}
+      Double-click the bubble to fold or unfold it.</div>
+    <div class="section"><h4>Contents</h4><div>${Object.entries(counts).sort((a, b) => b[1] - a[1])
       .map(([t, n]) => `${badge(t)} ${n}`).join(" &nbsp;")}</div></div>
-    <div class="section"><h4>Nodos (${ents.length})</h4>${ents.slice(0, 200).map((o) =>
+    <div class="section"><h4>Nodes (${ents.length})</h4>${ents.slice(0, 200).map((o) =>
       `<div class="conn" data-goto="${esc(o.id)}"><span class="dot" style="background:${typeInfo(o.type).color}"></span>${o.root ? "★ " : ""}${esc(short(o.label, 50))}</div>`).join("")}</div>`;
 }
 
@@ -1610,7 +1610,7 @@ function groupAction(gid, act) {
   if (!g) return;
   if (act === "toggle") return toggleGroup(gid);
   if (act === "rename") {
-    const name = prompt("Nombre de la burbuja:", g.name);
+    const name = prompt("Bubble name:", g.name);
     if (!name?.trim()) return;
     g.name = name.trim();
     return layoutChanged();
@@ -1620,12 +1620,12 @@ function groupAction(gid, act) {
     const mem = groupMembers().members.get(gid) || [];
     cy.nodes().unselect();
     mem.forEach((id) => cy.getElementById(id).select());
-    return toast(`${mem.length} nodos seleccionados`);
+    return toast(`${mem.length} nodes selected`);
   }
   if (act === "ungroup") {
     S.layout.groups = S.layout.groups.filter((x) => x.id !== gid);
     S.selected = null;
-    return layoutChanged(`Burbuja «${g.name}» quitada (los nodos siguen en el caso)`);
+    return layoutChanged(`Bubble “${g.name}” removed (the nodes stay in the case)`);
   }
 }
 
@@ -1634,14 +1634,14 @@ $("#selGroup").addEventListener("click", () => {
   if (!ids.length) return;
   const ents = ids.map((id) => S.entities.get(id));
   const hint = ents.find((e) => e.root) || ents.find((e) => e.type === "person") || ents.find((e) => e.type === "username");
-  const name = prompt(`Nombre de la burbuja (${ids.length} nodos):`, hint ? hint.label : `Grupo ${S.layout.groups.length + 1}`);
+  const name = prompt(`Bubble name (${ids.length} nodes):`, hint ? hint.label : `Group ${S.layout.groups.length + 1}`);
   if (!name?.trim()) return;
   const set = new Set(ids);
   for (const g of S.layout.groups) if (g.members) g.members = g.members.filter((x) => !set.has(x));
   const g = newGroup({ name: name.trim(), members: ids });
   cy.nodes().unselect();
   updateSelBar();
-  layoutChanged(`Burbuja «${g.name}» creada: doble clic sobre ella para plegarla`);
+  layoutChanged(`Bubble “${g.name}” created: double-click it to fold it`);
 });
 
 $("#groupSel").addEventListener("change", (ev) => {
@@ -1656,36 +1656,36 @@ $("#groupSel").addEventListener("change", (ev) => {
     const roots = ents.filter((e) => e.root && [...owner.values()].includes(e.id));
     roots.forEach((r) => newGroup({ name: short(r.label, 40), kind: "tree", anchor: r.id }));
     const shared = [...owner.values()].filter((v) => v === null).length;
-    msg = roots.length ? `${roots.length} burbuja(s), una por búsqueda` + (shared ? ` · ${shared} nodos compartidos quedan fuera, entre ellas` : "")
-      : "Aún no hay resultados que agrupar";
+    msg = roots.length ? `${roots.length} bubble(s), one per search` + (shared ? ` · ${shared} shared nodes stay outside, between them` : "")
+      : "No results to group yet";
   } else if (how === "platform") {
     S.layout.groups = S.layout.groups.filter((g) => g.kind !== "accounts");
     const users = ents.filter((e) => e.type === "username" && accountsOf(e.id).length >= 3);
-    users.forEach((u) => newGroup({ name: `Cuentas de ${short(u.label, 30)}`, kind: "accounts", anchor: u.id }));
-    msg = users.length ? `${users.length} burbuja(s) de cuentas` : "Ningún usuario tiene 3 o más cuentas propias";
+    users.forEach((u) => newGroup({ name: `Accounts of ${short(u.label, 30)}`, kind: "accounts", anchor: u.id }));
+    msg = users.length ? `${users.length} account bubble(s)` : "No username has 3 or more accounts of its own";
   } else if (how === "alias") {
     S.layout.groups = S.layout.groups.filter((g) => g.kind !== "alias");
     const fams = aliasFamilies();
     fams.forEach(aliasGroup);
-    msg = fams.length ? `${fams.length} familia(s) de alias: ${fams.map((f) => `«${f.root}»`).join(", ")}`
-      : "No hay alias parecidos entre sí en el caso";
+    msg = fams.length ? `${fams.length} alias family(ies): ${fams.map((f) => `“${f.root}”`).join(", ")}`
+      : "There are no similar aliases in the case";
   } else if (how === "collapseBig") {
     const big = (list) => list.filter((e) => !S.layout.collapsed.includes(e.id) && foundBy(e.id, true).length >= 8);
     let pick = big(ents.filter((e) => !e.root));
     if (!pick.length) pick = big(ents.filter((e) => e.root));
     S.layout.collapsed.push(...pick.map((e) => e.id));
-    msg = pick.length ? `${pick.length} nodo(s) plegados (marcados con ⊕): selecciónalos y pulsa «Desplegar resultados»`
-      : "No hay nodos con 8 o más resultados propios";
+    msg = pick.length ? `${pick.length} node(s) folded (marked with ⊕): select them and press “Unfold results”`
+      : "No nodes with 8 or more results of their own";
   } else if (how === "collapseGroups") {
     S.layout.groups.forEach((g) => (g.collapsed = true));
-    msg = S.layout.groups.length ? "Burbujas plegadas" : "No hay burbujas: crea una primero";
+    msg = S.layout.groups.length ? "Bubbles folded" : "No bubbles: create one first";
   } else if (how === "expand") {
     S.layout.collapsed = [];
     S.layout.groups.forEach((g) => (g.collapsed = false));
-    msg = "Todo desplegado";
+    msg = "Everything unfolded";
   } else if (how === "ungroup") {
     S.layout.groups = [];
-    msg = "Burbujas quitadas";
+    msg = "Bubbles removed";
   }
   layoutChanged(msg);
 });
@@ -1696,33 +1696,33 @@ $("#cleanSel").addEventListener("change", (ev) => {
   if (!how) return;
   const deg = degreeMap();
   const all = [...S.entities.values()].filter((e) => !e.root);
-  const notConfirmed = (e) => e.attrs?._verdict !== "confirmada";
+  const notConfirmed = (e) => e.attrs?._verdict !== "confirmed";
   const pick = {
-    low: (e) => e.attrs?.["Nivel de confianza"] === "Baja" && notConfirmed(e),
-    discarded: (e) => e.attrs?._verdict === "descartada",
+    low: (e) => e.attrs?.["Confidence level"] === "Low" && notConfirmed(e),
+    discarded: (e) => e.attrs?._verdict === "discarded",
     orphans: (e) => !deg[e.id] && notConfirmed(e),
     unreviewed: (e) => e.type === "account" && !e.attrs?._verdict,
   }[how];
   deleteMany(all.filter(pick).map((e) => e.id));
 });
 
-// ---------------------------------------------------------------- diálogo de pivotado
+// ---------------------------------------------------------------- pivot dialog
 let pivotTarget = null;
 function openPivot(eid) {
   const ent = S.entities.get(eid);
-  if (!ent || !typeInfo(ent.type).input) return toast("Este tipo de nodo no se investiga directamente");
+  if (!ent || !typeInfo(ent.type).input) return toast("This node type can't be investigated directly");
   pivotTarget = eid;
   const mods = Object.values(S.modules).filter((m) => m.inputs.includes(ent.type));
-  $("#pivotTitle").textContent = `Investigar ${typeInfo(ent.type).label.toLowerCase()}: ${short(ent.label, 50)}`;
+  $("#pivotTitle").textContent = `Investigate ${typeInfo(ent.type).label.toLowerCase()}: ${short(ent.label, 50)}`;
   const row = (m) => {
     const missing = m.keys.filter(() => !m.ready);
     return `<label><input type="checkbox" value="${esc(m.name)}" ${!m.ready ? "disabled" : m.deep ? "" : "checked"}>
-      <span><b>${esc(m.title)}</b>${missing.length ? ` <span class="st-skipped small">(falta clave en Ajustes)</span>` : ""}</span>
+      <span><b>${esc(m.title)}</b>${missing.length ? ` <span class="st-skipped small">(key missing in Settings)</span>` : ""}</span>
       <small>${esc(m.description)}</small></label>`;
   };
   const deep = mods.filter((m) => m.deep);
   $("#pivotModules").innerHTML = mods.filter((m) => !m.deep).map(row).join("") + (deep.length
-    ? `<div class="pivot-deep muted small">A fondo (márcalas sólo si lo normal encontró poco: pueden sumar muchos resultados)</div>${deep.map(row).join("")}` : "");
+    ? `<div class="pivot-deep muted small">Deep (check them only if the normal search found little: they can add many results)</div>${deep.map(row).join("")}` : "");
   $("#pivotDlg").showModal();
 }
 $("#pivotRunBtn").addEventListener("click", async (ev) => {
@@ -1733,7 +1733,7 @@ $("#pivotRunBtn").addEventListener("click", async (ev) => {
   try { await startScan(pivotTarget, modules, Number($("#pivotDepth").value)); } catch (e) { toast(e.message, true); }
 });
 
-// ---------------------------------------------------------------- pestañas, lista y notas
+// ---------------------------------------------------------------- tabs, list and notes
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
   S.tab = b.dataset.tab;
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
@@ -1742,9 +1742,9 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
   refreshView();
 }));
 
-// ---------------------------------------------------------------- mapa
+// ---------------------------------------------------------------- map
 let map = null, mapLayer = null, mapFitted = false;
-const visibleEnt = (e) => !(S.hideLow && (e.attrs?.["Nivel de confianza"] === "Baja" || e.attrs?._verdict === "descartada"));
+const visibleEnt = (e) => !(S.hideLow && (e.attrs?.["Confidence level"] === "Low" || e.attrs?._verdict === "discarded"));
 
 function neighbours(id) {
   const out = [];
@@ -1788,8 +1788,8 @@ function renderMap() {
   if (n && !mapFitted) { map.fitBounds(mapLayer.getBounds().pad(0.3), { maxZoom: 6 }); mapFitted = true; }
 }
 
-// ---------------------------------------------------------------- cronología
-const DATE_KEY = /^(Creada|Alta|Caduca|Última modificación|Wayback: (primera|última) captura|Servidor creado|Última publicación|Primera actividad|Última actividad.*|Última emisión|Última conexión|Miembro desde|Fecha.*|Primera vez visto|Último push|Primera mención.*|Fecha de nacimiento|Fecha de fallecimiento|Primera foto reciente|Última foto)$/i;
+// ---------------------------------------------------------------- timeline
+const DATE_KEY = /^(Registered|Created|Expires|Date.*|First .*|Last .*|Member since|Wayback: .*)$/i;
 
 function parseDate(v) {
   if (typeof v === "number") { const d = new Date(v > 1e11 ? v : v * 1000); return { d, txt: d.toISOString().slice(0, 10) }; }
@@ -1829,11 +1829,11 @@ function renderTimeline() {
     $("#timeline").innerHTML = `
       <div class="empty">
         <div class="empty-box">
-          <h3>Cronología vacía</h3>
-          <p class="muted">Aún no hay fechas en este caso (creación de cuentas, dominios, filtraciones, actividad…).</p>
-          <p class="muted small">Investiga un usuario, email o dominio para extraer automáticamente fechas de registro, commits, certificados, capturas de Wayback y brechas.</p>
+          <h3>Empty timeline</h3>
+          <p class="muted">There are no dates in this case yet (account creation, domains, breaches, activity…).</p>
+          <p class="muted small">Investigate a username, email or domain to automatically extract registration dates, commits, certificates, Wayback captures and breaches.</p>
           <div class="empty-actions">
-            <button type="button" class="ghost small" data-empty-act="focus-search">Ir a nueva búsqueda</button>
+            <button type="button" class="ghost small" data-empty-act="focus-search">Go to new search</button>
           </div>
         </div>
       </div>`;
@@ -1845,7 +1845,7 @@ function renderTimeline() {
     const y = e.d.getUTCFullYear();
     const head = y !== year ? `<div class="tl-year">${y}</div>` : "";
     year = y;
-    const future = e.d.getTime() > now ? ` <span class="muted">(futuro)</span>` : "";
+    const future = e.d.getTime() > now ? ` <span class="muted">(future)</span>` : "";
     return `${head}<div class="tl-item" data-goto="${esc(e.ent.id)}">
       <div class="tl-date">${esc(e.txt)}</div><span class="dot" style="background:${typeInfo(e.ent.type).color}"></span>
       <div class="tl-what">${esc(e.key)}${future}: <b>${esc(e.ent.label)}</b> <span class="muted">${esc(typeInfo(e.ent.type).label)}</span></div></div>`;
@@ -1865,8 +1865,8 @@ function renderList() {
     .sort((a, b) => a.type.localeCompare(b.type) || a.label.localeCompare(b.label));
   S.listRows = rows.map((e) => e.id);
   const allOn = rows.length && rows.every((e) => S.listSel.has(e.id));
-  $("#entityTable").innerHTML = `<thead><tr><th><input type="checkbox" data-selall title="Marcar todas las filas visibles"${allOn ? " checked" : ""}></th><th>Tipo</th><th>Entidad</th><th>Conexiones</th><th>Fuentes</th></tr></thead><tbody>` +
-    rows.map((e) => `<tr data-id="${esc(e.id)}"${e.attrs._verdict === "descartada" ? ' style="opacity:.45"' : ""}><td><input type="checkbox" data-sel="${esc(e.id)}"${S.listSel.has(e.id) ? " checked" : ""}></td><td>${badge(e.type)}</td><td>${e.attrs._verdict === "confirmada" ? '<span class="conf Alta">✔ Confirmada</span> ' : e.attrs._verdict === "descartada" ? '<span class="conf">Descartada</span> ' : ""}${esc(e.label)}${e.label !== e.value ? `<div class="muted small">${esc(short(e.value, 80))}</div>` : ""}</td>
+  $("#entityTable").innerHTML = `<thead><tr><th><input type="checkbox" data-selall title="Select all visible rows"${allOn ? " checked" : ""}></th><th>Type</th><th>Entity</th><th>Connections</th><th>Sources</th></tr></thead><tbody>` +
+    rows.map((e) => `<tr data-id="${esc(e.id)}"${e.attrs._verdict === "discarded" ? ' style="opacity:.45"' : ""}><td><input type="checkbox" data-sel="${esc(e.id)}"${S.listSel.has(e.id) ? " checked" : ""}></td><td>${badge(e.type)}</td><td>${e.attrs._verdict === "confirmed" ? '<span class="conf High">✔ Confirmed</span> ' : e.attrs._verdict === "discarded" ? '<span class="conf">Discarded</span> ' : ""}${esc(e.label)}${e.label !== e.value ? `<div class="muted small">${esc(short(e.value, 80))}</div>` : ""}</td>
       <td>${degree[e.id] || 0}</td><td class="muted small">${esc((e.attrs._fuentes || []).join(", "))}</td></tr>`).join("") + "</tbody>";
   updateListDelete();
 }
@@ -1876,7 +1876,7 @@ function updateListDelete() {
   for (const id of [...S.listSel]) if (!S.entities.has(id)) S.listSel.delete(id);
   const n = S.listSel.size;
   $("#listDelete").disabled = !n;
-  $("#listDelete").textContent = n ? `Eliminar marcadas (${n})` : "Eliminar marcadas";
+  $("#listDelete").textContent = n ? `Delete checked (${n})` : "Delete checked";
 }
 $("#listDelete").addEventListener("click", () => deleteMany([...S.listSel]));
 $("#entityTable").addEventListener("change", (ev) => {
@@ -1899,26 +1899,24 @@ const saveNotes = debounce(() => {
 }, 600);
 $("#notesArea").addEventListener("input", saveNotes);
 
-// ---------------------------------------------------------------- herramientas del grafo
+// ---------------------------------------------------------------- graph tools
 $("#fitBtn").addEventListener("click", () => cy.fit(undefined, 40));
 $("#layoutBtn").addEventListener("click", () => runLayout(true, true));
 $("#pngBtn").addEventListener("click", () => {
   if (!cy.nodes().length) return;
   const a = document.createElement("a");
   a.href = cy.png({ full: true, scale: 2, bg: "#1a1b26" });
-  a.download = "osint-grafo.png";
+  a.download = "osint-graph.png";
   a.click();
 });
 $("#exportBtn").addEventListener("click", () => { if (S.caseId) window.location = `/api/cases/${S.caseId}/export`; });
-$("#langBtn").textContent = I18N.lang === "en" ? "🌐 Español" : "🌐 English";
-$("#langBtn").addEventListener("click", () => I18N.setLang(I18N.lang === "en" ? "es" : "en"));
 
-// ---------------------------------------------------------------- informe
+// ---------------------------------------------------------------- report
 const REPORT_SECTIONS = [
-  ["person", "Personas"], ["email", "Emails"], ["phone", "Teléfonos"], ["rut", "RUT"], ["plate", "Patentes"],
-  ["username", "Usuarios"], ["organization", "Organizaciones y empresas"], ["location", "Ubicaciones"],
-  ["domain", "Dominios"], ["ip", "Direcciones IP"], ["url", "Webs y documentos"], ["crypto", "Criptomonedas"],
-  ["hash", "Hashes"], ["breach", "Filtraciones"], ["image", "Imágenes"], ["asn", "Redes (ASN)"],
+  ["person", "People"], ["email", "Emails"], ["phone", "Phones"], ["rut", "RUT"], ["plate", "License plates"],
+  ["username", "Usernames"], ["organization", "Organizations and companies"], ["location", "Locations"],
+  ["domain", "Domains"], ["ip", "IP addresses"], ["url", "Websites and documents"], ["crypto", "Cryptocurrencies"],
+  ["hash", "Hashes"], ["breach", "Breaches"], ["image", "Images"], ["asn", "Networks (ASN)"],
 ];
 
 function reportValue(v) {
@@ -1935,44 +1933,44 @@ function reportAttrs(ent, max = 12) {
 
 function reportOrigin(ent) {
   const e = S.edges.find((x) => x.dst === ent.id && S.entities.has(x.src));
-  return e ? `${e.label} ← ${S.entities.get(e.src).label}` : ent.root ? "investigado" : "";
+  return e ? `${e.label} ← ${S.entities.get(e.src).label}` : ent.root ? "investigated" : "";
 }
 
 function buildReport() {
-  const ents = [...S.entities.values()].filter((e) => e.attrs?._verdict !== "descartada" && visibleEnt(e));
-  const discarded = [...S.entities.values()].filter((e) => e.attrs?._verdict === "descartada");
+  const ents = [...S.entities.values()].filter((e) => e.attrs?._verdict !== "discarded" && visibleEnt(e));
+  const discarded = [...S.entities.values()].filter((e) => e.attrs?._verdict === "discarded");
   const kase = S.cases.find((c) => c.id === S.caseId);
   const roots = ents.filter((e) => e.root);
   const accounts = ents.filter((e) => e.type === "account")
-    .sort((a, b) => (b.attrs?._verdict === "confirmada") - (a.attrs?._verdict === "confirmada") || (b.attrs?.Confianza ?? -1) - (a.attrs?.Confianza ?? -1));
-  const confirmed = accounts.filter((a) => a.attrs?._verdict === "confirmada");
+    .sort((a, b) => (b.attrs?._verdict === "confirmed") - (a.attrs?._verdict === "confirmed") || (b.attrs?.Confidence ?? -1) - (a.attrs?.Confidence ?? -1));
+  const confirmed = accounts.filter((a) => a.attrs?._verdict === "confirmed");
   const byType = (t) => ents.filter((e) => e.type === t);
   const counts = REPORT_SECTIONS.map(([t, label]) => [label, byType(t).length]).filter(([, n]) => n);
-  const ai = roots.map((r) => r.attrs?.["IA: resumen"]).filter(Boolean);
+  const ai = roots.map((r) => r.attrs?.["AI: summary"]).filter(Boolean);
   const sources = [...new Set(ents.flatMap((e) => e.attrs?._fuentes || []))].sort();
   const notes = $("#notesArea").value.trim();
   const img = cy.nodes().length ? cy.png({ full: true, scale: 1.6, bg: "#1a1b26", maxWidth: 2200, maxHeight: 2200 }) : "";
   const now = new Date();
 
-  const highConf = accounts.filter((a) => a.attrs?.["Nivel de confianza"] === "Alta" && a.attrs?._verdict !== "confirmada").length;
+  const highConf = accounts.filter((a) => a.attrs?.["Confidence level"] === "High" && a.attrs?._verdict !== "confirmed").length;
   const keyFacts = [
-    confirmed.length && `${confirmed.length} cuenta(s) confirmada(s) por el analista`,
-    highConf && `${highConf} cuenta(s)${confirmed.length ? " más" : ""} con confianza alta`,
+    confirmed.length && `${confirmed.length} account(s) confirmed by the analyst`,
+    highConf && `${highConf} account(s)${confirmed.length ? " more" : ""} with high confidence`,
     byType("email").length && `${byType("email").length} email(s)`,
-    byType("phone").length && `${byType("phone").length} teléfono(s)`,
+    byType("phone").length && `${byType("phone").length} phone(s)`,
     byType("rut").length && `${byType("rut").length} RUT`,
-    byType("location").length && `${byType("location").length} ubicación(es)`,
-    byType("organization").length && `${byType("organization").length} organización(es) o empresa(s) relacionadas`,
-    byType("breach").length && `aparece en ${byType("breach").length} filtración(es) de datos`,
+    byType("location").length && `${byType("location").length} location(s)`,
+    byType("organization").length && `${byType("organization").length} related organization(s) or company(ies)`,
+    byType("breach").length && `appears in ${byType("breach").length} data breach(es)`,
   ].filter(Boolean);
 
   const accRows = accounts.map((a) => {
     const at = a.attrs || {};
-    const verdict = at._verdict === "confirmada" ? `<span class="ok">✔ Confirmada</span>` : at["Nivel de confianza"] ? `${esc(I18N.tr(at["Nivel de confianza"]))} (${esc(at.Confianza ?? "?")})` : "—";
+    const verdict = at._verdict === "confirmed" ? `<span class="ok">✔ Confirmed</span>` : at["Confidence level"] ? `${esc(at["Confidence level"])} (${esc(at.Confidence ?? "?")})` : "—";
     const url = safeUrl(a.value);
-    return `<tr><td>${esc(at.Plataforma || "")}</td><td>${esc(at.Usuario || "")}</td>
+    return `<tr><td>${esc(at.Platform || "")}</td><td>${esc(at.Username || "")}</td>
       <td>${url ? `<a href="${esc(url)}">${esc(short(url, 60))}</a>` : esc(short(a.label, 60))}</td><td>${verdict}</td>
-      <td class="small">${esc((at["Señales"] || []).slice(0, 2).join(" · "))}</td></tr>`;
+      <td class="small">${esc((at["Signals"] || []).slice(0, 2).join(" · "))}</td></tr>`;
   }).join("");
 
   const sections = REPORT_SECTIONS.filter(([t]) => t !== "account").map(([t, label]) => {
@@ -1981,13 +1979,13 @@ function buildReport() {
     return `<section><h2>${esc(label)} <span class="muted">(${list.length})</span></h2>
       ${list.slice(0, 80).map((e) => `<div class="item"><div class="item-h"><b>${esc(e.label)}</b>
         <span class="muted small">${esc(reportOrigin(e))}</span></div>${reportAttrs(e, t === "person" ? 30 : 10)}</div>`).join("")}
-      ${list.length > 80 ? `<p class="muted">… y ${list.length - 80} más.</p>` : ""}</section>`;
+      ${list.length > 80 ? `<p class="muted">… and ${list.length - 80} more.</p>` : ""}</section>`;
   }).join("");
 
-  const tl = timelineEvents().filter((e) => e.ent.attrs?._verdict !== "descartada");
+  const tl = timelineEvents().filter((e) => e.ent.attrs?._verdict !== "discarded");
   const tlRows = tl.slice(0, 200).map((e) => `<tr><td>${esc(e.txt)}</td><td>${esc(e.key)}</td><td>${esc(e.ent.label)}</td><td class="muted">${esc(typeInfo(e.ent.type).label)}</td></tr>`).join("");
 
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe · ${esc(kase?.name || "Caso")}</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report · ${esc(kase?.name || "Case")}</title>
 <style>
   :root { --acc: #355e9e; }
   * { box-sizing: border-box; }
@@ -2012,36 +2010,36 @@ function buildReport() {
   .toolbar span { color: #a9b1d6; margin-right: auto; align-self: center; font-size: 12px; }
   @media print { .toolbar { display: none; } .page { padding: 0; } h2 { margin-top: 18px; } @page { margin: 16mm; } }
 </style></head><body>
-<div class="toolbar"><span>Revisa el informe y guárdalo como PDF desde el diálogo de impresión.</span><button onclick="window.print()">Guardar como PDF / Imprimir</button></div>
+<div class="toolbar"><span>Review the report and save it as PDF from the print dialog.</span><button onclick="window.print()">Save as PDF / Print</button></div>
 <div class="page">
-<header><div><div class="brand">OSINT HUNTER · INFORME</div><h1>${esc(kase?.name || "Caso")}</h1>
-  <div class="muted">Investigado: ${roots.map((r) => `<b>${esc(r.label)}</b> (${esc(I18N.tr(typeInfo(r.type).label))})`).join(", ") || "—"}</div></div>
-  <div class="muted small" style="text-align:right">${esc(now.toLocaleDateString(I18N.locale, { dateStyle: "long" }))}<br>${esc(now.toLocaleTimeString(I18N.locale, { timeStyle: "short" }))}<br>${ents.length} entidades</div></header>
+<header><div><div class="brand">OSINT HUNTER · REPORT</div><h1>${esc(kase?.name || "Case")}</h1>
+  <div class="muted">Investigated: ${roots.map((r) => `<b>${esc(r.label)}</b> (${esc(typeInfo(r.type).label)})`).join(", ") || "—"}</div></div>
+  <div class="muted small" style="text-align:right">${esc(now.toLocaleDateString("en", { dateStyle: "long" }))}<br>${esc(now.toLocaleTimeString("en", { timeStyle: "short" }))}<br>${ents.length} entities</div></header>
 
-<h2>Resumen</h2>
-${keyFacts.length ? `<ul class="facts">${keyFacts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : `<p class="muted">Sin hallazgos todavía.</p>`}
-<p class="muted small">${counts.map(([l, n]) => `${esc(I18N.tr(l))}: ${n}`).join(" · ")}</p>
-${ai.length ? `<h2>Resumen de la IA</h2>${ai.map((x) => `<div class="ai">${esc(x)}</div>`).join("")}` : ""}
-${notes ? `<h2>Notas del analista</h2><div class="notes">${esc(notes)}</div>` : ""}
+<h2>Summary</h2>
+${keyFacts.length ? `<ul class="facts">${keyFacts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : `<p class="muted">No findings yet.</p>`}
+<p class="muted small">${counts.map(([l, n]) => `${esc(l)}: ${n}`).join(" · ")}</p>
+${ai.length ? `<h2>AI summary</h2>${ai.map((x) => `<div class="ai">${esc(x)}</div>`).join("")}` : ""}
+${notes ? `<h2>Analyst notes</h2><div class="notes">${esc(notes)}</div>` : ""}
 
-${accounts.length ? `<h2>Cuentas <span class="muted">(${accounts.length})</span></h2>
-<table><thead><tr><th>Plataforma</th><th>Usuario</th><th>Enlace</th><th>¿Es la persona?</th><th>Señales</th></tr></thead><tbody>${accRows}</tbody></table>` : ""}
+${accounts.length ? `<h2>Accounts <span class="muted">(${accounts.length})</span></h2>
+<table><thead><tr><th>Platform</th><th>Username</th><th>Link</th><th>Is it the person?</th><th>Signals</th></tr></thead><tbody>${accRows}</tbody></table>` : ""}
 
 ${sections}
 
-${tlRows ? `<h2>Cronología</h2><table><thead><tr><th>Fecha</th><th>Qué</th><th>Entidad</th><th>Tipo</th></tr></thead><tbody>${tlRows}</tbody></table>` : ""}
+${tlRows ? `<h2>Timeline</h2><table><thead><tr><th>Date</th><th>What</th><th>Entity</th><th>Type</th></tr></thead><tbody>${tlRows}</tbody></table>` : ""}
 
-${img ? `<h2 style="break-before: page">Grafo del caso</h2><img class="graph" src="${img}" alt="Grafo">` : ""}
+${img ? `<h2 style="break-before: page">Case graph</h2><img class="graph" src="${img}" alt="Graph">` : ""}
 
-${discarded.length ? `<h2>Descartadas por el analista <span class="muted">(${discarded.length})</span></h2><p class="small muted">${discarded.map((d) => esc(d.label)).join(" · ")}</p>` : ""}
-<h2>Fuentes consultadas</h2><p class="small muted">${sources.map(esc).join(" · ") || "—"}</p>
-<p class="small muted">Informe generado con OsintHunter a partir de fuentes abiertas. La confianza de cada cuenta es una estimación automática; las marcadas «Confirmada» fueron verificadas por el analista.</p>
+${discarded.length ? `<h2>Discarded by the analyst <span class="muted">(${discarded.length})</span></h2><p class="small muted">${discarded.map((d) => esc(d.label)).join(" · ")}</p>` : ""}
+<h2>Sources checked</h2><p class="small muted">${sources.map(esc).join(" · ") || "—"}</p>
+<p class="small muted">Report generated with OsintHunter from open sources. Each account's confidence is an automatic estimate; those marked “Confirmed” were verified by the analyst.</p>
 </div></body></html>`;
 }
 
 $("#reportBtn").addEventListener("click", () => {
-  if (!S.caseId || !S.entities.size) return toast("Primero investiga algo");
-  const html = I18N.translateHtml(buildReport());
+  if (!S.caseId || !S.entities.size) return toast("Investigate something first");
+  const html = buildReport();
   const w = window.open("", "_blank");
   if (w) {
     w.document.open();
@@ -2049,13 +2047,13 @@ $("#reportBtn").addEventListener("click", () => {
     w.document.close();
     return;
   }
-  const name = (S.cases.find((c) => c.id === S.caseId)?.name || "caso").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 40);
+  const name = (S.cases.find((c) => c.id === S.caseId)?.name || "case").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 40);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-  a.download = `informe_${name}.html`;
+  a.download = `report_${name}.html`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast("Informe descargado: ábrelo y pulsa «Guardar como PDF / Imprimir»");
+  toast("Report downloaded: open it and press “Save as PDF / Print”");
 });
 $("#importBtn").addEventListener("click", () => $("#importFile").click());
 $("#importFile").addEventListener("change", async (ev) => {
@@ -2068,11 +2066,11 @@ $("#importFile").addEventListener("change", async (ev) => {
     const c = await api("/api/import", { method: "POST", body: fd });
     await loadCases(c.id);
     await openCase(c.id);
-    toast("Caso importado");
+    toast("Case imported");
   } catch (e) { toast(e.message, true); }
 });
 
-// ---------------------------------------------------------------- ajustes
+// ---------------------------------------------------------------- settings
 const BOOL_SETTINGS = [
   "sherlock_db", "include_nsfw", "use_wmn", "use_maigret", "use_tor", "use_curl_cffi",
   "enable_ocr", "enable_whisper", "enable_clip_photos", "enable_face_match",
@@ -2093,9 +2091,9 @@ async function openSettings() {
   syncAiPreset();
   $("#keysList").innerHTML = Object.entries(s.api_keys).map(([k, v]) => `
     <div class="key-row">
-      <div class="lbl">${esc(v.label)} <small>${link(v.url, "Conseguir clave")}</small></div>
-      <input type="password" data-key="${esc(k)}" placeholder="${v.set ? "Configurada " + esc(v.masked) : "Sin configurar"}" autocomplete="off">
-      ${v.set ? `<button type="button" class="ghost small danger" data-clear="${esc(k)}">Borrar</button>` : "<span></span>"}
+      <div class="lbl">${esc(v.label)} <small>${link(v.url, "Get key")}</small></div>
+      <input type="password" data-key="${esc(k)}" placeholder="${v.set ? "Configured " + esc(v.masked) : "Not configured"}" autocomplete="off">
+      ${v.set ? `<button type="button" class="ghost small danger" data-clear="${esc(k)}">Delete</button>` : "<span></span>"}
     </div>`).join("");
   $("#settingsDlg").showModal();
 }
@@ -2119,7 +2117,7 @@ $("#keysList").addEventListener("click", (ev) => {
   if (!k) return;
   const input = $(`#keysList input[data-key="${k}"]`);
   input.dataset.clearIt = "1";
-  input.placeholder = "Se borrará al guardar";
+  input.placeholder = "Will be deleted on save";
   ev.target.remove();
 });
 $("#saveSettingsBtn").addEventListener("click", async (ev) => {
@@ -2141,7 +2139,7 @@ $("#saveSettingsBtn").addEventListener("click", async (ev) => {
     await loadMeta();
     window.OSINT?.refreshLeds?.();
     $("#settingsDlg").close();
-    toast("Ajustes guardados", { type: "ok" });
+    toast("Settings saved", { type: "ok" });
   } catch (e) {
     toast(e.message, true);
   } finally {
@@ -2149,7 +2147,7 @@ $("#saveSettingsBtn").addEventListener("click", async (ev) => {
   }
 });
 
-// ---------------------------------------------------------------- paleta de comandos (Ctrl+K) y atajos (?)
+// ---------------------------------------------------------------- command palette (Ctrl+K) and shortcuts (?)
 let cmdItems = [];
 let cmdIndex = 0;
 
@@ -2170,8 +2168,8 @@ function buildCommandItems(query) {
   if (query.trim().length >= 2) {
     const val = query.trim();
     items.push({
-      label: `Investigar «${short(val, 42)}»`,
-      cat: "Búsqueda",
+      label: `Investigate “${short(val, 42)}”`,
+      cat: "Search",
       icon: "🔎",
       run: () => {
         $("#searchInput").value = val;
@@ -2180,13 +2178,13 @@ function buildCommandItems(query) {
     });
   }
 
-  // Nodos del caso actual
+  // Nodes of the current case
   const matchingNodes = [...S.entities.values()]
     .filter((e) => !q || e.label.toLowerCase().includes(q) || e.value.toLowerCase().includes(q) || typeInfo(e.type).label.toLowerCase().includes(q))
     .slice(0, q ? 12 : 5);
   for (const e of matchingNodes) {
     items.push({
-      label: `Ir a nodo: ${e.label}`,
+      label: `Go to node: ${e.label}`,
       cat: typeInfo(e.type).label,
       badgeType: e.type,
       run: () => {
@@ -2196,41 +2194,40 @@ function buildCommandItems(query) {
     });
   }
 
-  // Comandos estáticos
+  // Static commands
   const staticCmds = [
-    { label: "Vista: Grafo", cat: "Vista", kbd: "1", run: () => switchTab("graph") },
-    { label: "Vista: Datos / Entidades", cat: "Vista", kbd: "2", run: () => switchTab("list") },
-    { label: "Vista: Mapa y Cronología", cat: "Vista", kbd: "3", run: () => switchTab("map") },
-    { label: "Vista: Buscador Global e Imágenes", cat: "Vista", kbd: "4", run: () => switchTab("global") },
-    { label: "Vista: Laboratorio Forense & GEOINT", cat: "Vista", kbd: "5", run: () => switchTab("lab") },
-    { label: "Vista: Copiloto y Chat IA", cat: "Vista", kbd: "6", run: () => switchTab("ai") },
-    { label: "Lab: Forense de Imágenes (ELA / Clonado)", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("img"); } },
-    { label: "Lab: Dossier de Cadenas de Prueba", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("dossier"); } },
-    { label: "Lab: Decodificar IDs / Timestamps / UUIDv1", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("ids"); } },
-    { label: "Lab: GEOINT (OSM / SunCalc / Clima)", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("geoint"); } },
-    { label: "Lab: Documentos (PDF / Diff / Estilometría)", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("doc"); } },
-    { label: "Lab: Matriz ACH & Flujos FININT", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("intel"); } },
-    { label: "Lab: Vigía, Bóveda Cifrada y Reglas OPSEC", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("opsec"); } },
-    { label: "Comparar dos cuentas lado a lado", cat: "Análisis", run: () => switchTab("compare") },
-    { label: "Notas del caso", cat: "Caso", run: () => switchTab("notes") },
-    { label: "Nuevo caso", cat: "Caso", run: () => $("#newCaseBtn").click() },
-    { label: "Importar caso JSON", cat: "Caso", run: () => $("#importBtn").click() },
-    { label: "Exportar caso (JSON)", cat: "Exportar", run: () => $("#exportBtn").click() },
-    { label: "Generar informe (HTML / PDF)", cat: "Exportar", run: () => $("#reportBtn").click() },
-    { label: "Descargar captura del grafo (PNG)", cat: "Exportar", run: () => $("#pngBtn").click() },
-    { label: "Verificar cuentas con IA", cat: "Análisis", run: () => $("#aiBtn").click() },
-    { label: "Encuadrar grafo", cat: "Grafo", kbd: "F", run: () => $("#fitBtn").click() },
-    { label: "Reordenar grafo", cat: "Grafo", run: () => $("#layoutBtn").click() },
-    { label: "Ajustes y claves API", cat: "Configuración", run: () => openSettings() },
-    { label: "Cambiar idioma (Español / English)", cat: "Configuración", run: () => $("#langBtn").click() },
-    { label: "Atajos de teclado", cat: "Ayuda", kbd: "?", run: () => $("#shortcutsDlg").showModal() },
+    { label: "View: Graph", cat: "View", kbd: "1", run: () => switchTab("graph") },
+    { label: "View: Data / Entities", cat: "View", kbd: "2", run: () => switchTab("list") },
+    { label: "View: Map & Timeline", cat: "View", kbd: "3", run: () => switchTab("map") },
+    { label: "View: Global Search & Images", cat: "View", kbd: "4", run: () => switchTab("global") },
+    { label: "View: Forensics Lab & GEOINT", cat: "View", kbd: "5", run: () => switchTab("lab") },
+    { label: "View: Copilot & AI Chat", cat: "View", kbd: "6", run: () => switchTab("ai") },
+    { label: "Lab: Image Forensics (ELA / Clone)", cat: "Lab", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("img"); } },
+    { label: "Lab: Proof-Chain Dossier", cat: "Lab", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("dossier"); } },
+    { label: "Lab: Decode IDs / Timestamps / UUIDv1", cat: "Lab", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("ids"); } },
+    { label: "Lab: GEOINT (OSM / SunCalc / Weather)", cat: "Lab", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("geoint"); } },
+    { label: "Lab: Documents (PDF / Diff / Stylometry)", cat: "Lab", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("doc"); } },
+    { label: "Lab: ACH Matrix & FININT Flows", cat: "Lab", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("intel"); } },
+    { label: "Lab: Watch, Encrypted Vault & OPSEC Rules", cat: "Lab", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("opsec"); } },
+    { label: "Compare two accounts side by side", cat: "Analysis", run: () => switchTab("compare") },
+    { label: "Case notes", cat: "Case", run: () => switchTab("notes") },
+    { label: "New case", cat: "Case", run: () => $("#newCaseBtn").click() },
+    { label: "Import JSON case", cat: "Case", run: () => $("#importBtn").click() },
+    { label: "Export case (JSON)", cat: "Export", run: () => $("#exportBtn").click() },
+    { label: "Generate report (HTML / PDF)", cat: "Export", run: () => $("#reportBtn").click() },
+    { label: "Download graph screenshot (PNG)", cat: "Export", run: () => $("#pngBtn").click() },
+    { label: "Verify accounts with AI", cat: "Analysis", run: () => $("#aiBtn").click() },
+    { label: "Fit graph", cat: "Graph", kbd: "F", run: () => $("#fitBtn").click() },
+    { label: "Re-layout graph", cat: "Graph", run: () => $("#layoutBtn").click() },
+    { label: "Settings & API keys", cat: "Settings", run: () => openSettings() },
+    { label: "Keyboard shortcuts", cat: "Help", kbd: "?", run: () => $("#shortcutsDlg").showModal() },
   ];
   if (S.jobs.size) {
-    staticCmds.unshift({ label: "Cancelar escaneo activo", cat: "Escaneo", run: () => cancelActiveJobs() });
+    staticCmds.unshift({ label: "Cancel active scan", cat: "Scan", run: () => cancelActiveJobs() });
   }
   for (const c of staticCmds) {
-    const trLabel = I18N.tr(c.label).toLowerCase();
-    const trCat = I18N.tr(c.cat).toLowerCase();
+    const trLabel = c.label.toLowerCase();
+    const trCat = c.cat.toLowerCase();
     if (!q || c.label.toLowerCase().includes(q) || trLabel.includes(q) || c.cat.toLowerCase().includes(q) || trCat.includes(q)) {
       items.push(c);
     }
@@ -2244,7 +2241,7 @@ function renderCommandList() {
   cmdItems = buildCommandItems($("#cmdInput").value);
   if (cmdIndex >= cmdItems.length) cmdIndex = Math.max(0, cmdItems.length - 1);
   if (!cmdItems.length) {
-    listEl.innerHTML = `<div class="muted small" style="padding:10px">Sin comandos coincidentes.</div>`;
+    listEl.innerHTML = `<div class="muted small" style="padding:10px">No matching commands.</div>`;
     return;
   }
   listEl.innerHTML = cmdItems.map((it, i) => `
@@ -2359,7 +2356,7 @@ function drawFovCone(lat, lon, bearingDeg, fovDeg, distM) {
   pts.push([lat, lon]);
   const poly = L.polygon(pts, { color: "#7aa2f7", weight: 2.5, fillColor: "#7aa2f7", fillOpacity: 0.28 }).addTo(fovLayer);
   L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#7aa2f7", fillOpacity: 1 })
-    .bindPopup(`<b>Cámara FOV</b><br>Rumbo ${bearingDeg}° · Apertura ${fovDeg}° · ${distM} m`)
+    .bindPopup(`<b>Camera FOV</b><br>Bearing ${bearingDeg}° · Aperture ${fovDeg}° · ${distM} m`)
     .addTo(fovLayer)
     .openPopup();
   setTimeout(() => {
@@ -2385,7 +2382,7 @@ function resizeCanvas(view) {
 }
 window.OSINT = Object.assign(window.OSINT || {}, { drawFovCone, resizeCanvas, openCase, startScan });
 
-// ---------------------------------------------------------------- arranque
+// ---------------------------------------------------------------- startup
 async function loadMeta() {
   S.meta = await api("/api/meta");
   S.types = S.meta.entity_types;
@@ -2401,4 +2398,4 @@ async function loadMeta() {
   const target = S.cases.find((c) => c.id === last) ? last : S.cases[0]?.id;
   await openCase(target ?? null);
   $("#searchInput").focus();
-})().catch((e) => toast("No se pudo iniciar: " + e.message, true));
+})().catch((e) => toast("Could not start: " + e.message, true));

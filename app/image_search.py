@@ -25,7 +25,7 @@ def _hamming_hex(a: str, b: str) -> int:
 
 
 def save_case_image(case_id: int, filename: str, data: bytes) -> dict[str, Any]:
-    info = analyze_image(data, filename or "imagen")
+    info = analyze_image(data, filename or "image")
     sha = info.get("SHA256") or hashlib.sha256(data).hexdigest()
     ext = Path(filename or "img.png").suffix.lower()
     if ext not in ALLOWED_IMG_EXTS:
@@ -39,7 +39,7 @@ def save_case_image(case_id: int, filename: str, data: bytes) -> dict[str, Any]:
 
     hashes = compute_photo_hashes(data)
     local_url = f"/api/cases/{case_id}/image-file/{sha}"
-    info["_fuentes"] = ["Metadatos EXIF"]
+    info["_fuentes"] = ["EXIF metadata"]
     info["_local_image"] = local_url
     info["_avatar"] = local_url
     if hashes.get("dhash"):
@@ -51,7 +51,7 @@ def save_case_image(case_id: int, filename: str, data: bytes) -> dict[str, Any]:
 
     with db.batch():
         img, _ = db.upsert_entity(case_id, "image", sha, info, root=True)
-        h, _ = db.upsert_entity(case_id, "hash", sha, {"_fuentes": ["Metadatos EXIF"]})
+        h, _ = db.upsert_entity(case_id, "hash", sha, {"_fuentes": ["EXIF metadata"]})
         db.add_edge(case_id, img["id"], h["id"], "sha256", "exif")
         if "_lat" in info:
             lat, lon = info["_lat"], info["_lon"]
@@ -62,19 +62,19 @@ def save_case_image(case_id: int, filename: str, data: bytes) -> dict[str, Any]:
                 {
                     "_lat": lat,
                     "_lon": lon,
-                    "Precisión": "GPS de la foto",
+                    "Accuracy": "Photo GPS",
                     "_links": [
                         ["Google Maps", f"https://www.google.com/maps?q={lat},{lon}"],
                         ["OpenStreetMap", f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}"],
                     ],
-                    "_fuentes": ["Metadatos EXIF"],
+                    "_fuentes": ["EXIF metadata"],
                 },
                 pivot=False,
             )
-            db.add_edge(case_id, img["id"], loc["id"], "tomada en", "exif")
-        for key, rel in (("Autor", "autor"), ("Propietario cámara", "propietario"), ("Autor (Windows)", "autor")):
+            db.add_edge(case_id, img["id"], loc["id"], "taken at", "exif")
+        for key, rel in (("Author", "author"), ("Camera owner", "owner"), ("Author (Windows)", "author")):
             if info.get(key) and len(str(info[key])) > 2:
-                p, _ = db.upsert_entity(case_id, "person", str(info[key]), {"_fuentes": ["Metadatos EXIF"]}, pivot=False)
+                p, _ = db.upsert_entity(case_id, "person", str(info[key]), {"_fuentes": ["EXIF metadata"]}, pivot=False)
                 db.add_edge(case_id, img["id"], p["id"], rel, "exif")
     db.touch(case_id)
     return {"entity_id": img["id"], "entity": img, "sha256": sha, "local_url": local_url}
@@ -118,7 +118,7 @@ def search_similar_images_global(data: bytes, max_dist: int = 12, limit: int = 3
 
         if r["value"] == sha or attrs.get("SHA256") == sha:
             best_sim = 100
-            match_type = "SHA-256 exacto"
+            match_type = "Exact SHA-256"
         else:
             dists = []
             if q_d and attrs.get("_phash"):
@@ -126,7 +126,7 @@ def search_similar_images_global(data: bytes, max_dist: int = 12, limit: int = 3
             if q_p and attrs.get("_phash_dct"):
                 dists.append((_hamming_hex(q_p, str(attrs["_phash_dct"])), "pHash"))
             if q_c and attrs.get("_center_dhash"):
-                dists.append((_hamming_hex(q_c, str(attrs["_center_dhash"])), "Recorte central"))
+                dists.append((_hamming_hex(q_c, str(attrs["_center_dhash"])), "Center crop"))
             if dists:
                 d_min, m_kind = min(dists, key=lambda x: x[0])
                 if d_min <= max_dist:
@@ -141,7 +141,7 @@ def search_similar_images_global(data: bytes, max_dist: int = 12, limit: int = 3
                     "entity_id": r["id"],
                     "type": r["type"],
                     "value": r["value"],
-                    "label": attrs.get("Archivo") or attrs.get("Plataforma") or r["value"],
+                    "label": attrs.get("Archivo") or attrs.get("Platform") or r["value"],
                     "avatar": attrs.get("_avatar") or attrs.get("_local_image") or "",
                     "similarity": best_sim,
                     "match_type": match_type,
@@ -152,7 +152,7 @@ def search_similar_images_global(data: bytes, max_dist: int = 12, limit: int = 3
     return {"sha256": sha, "hashes": hashes, "matches": matches[:limit]}
 
 
-def add_reverse_image_hits(case_id: int, entity_id: str, urls: list[str], engine_name: str = "Búsqueda inversa") -> dict[str, Any]:
+def add_reverse_image_hits(case_id: int, entity_id: str, urls: list[str], engine_name: str = "Reverse search") -> dict[str, Any]:
     created: list[dict[str, Any]] = []
     with db.batch():
         for raw in urls[:50]:
@@ -163,17 +163,17 @@ def add_reverse_image_hits(case_id: int, entity_id: str, urls: list[str], engine
                 case_id,
                 "url",
                 u,
-                {"Origen": engine_name, "_links": [["Abrir", u]], "_fuentes": [engine_name]},
+                {"Origin": engine_name, "_links": [["Open", u]], "_fuentes": [engine_name]},
                 pivot=True,
             )
-            db.add_edge(case_id, entity_id, ent["id"], "búsqueda inversa", "reverse_image")
+            db.add_edge(case_id, entity_id, ent["id"], "reverse search", "reverse_image")
             created.append(ent)
     db.touch(case_id)
     return {"added": len(created), "entities": created}
 
 
 def _ensure_standard_image(data: bytes, filename: str) -> tuple[bytes, str, str]:
-    """Convierte formatos raros (webp/bmp/tiff) a PNG o mantiene JPG/PNG válidos para máxima compatibilidad."""
+    """Converts unusual formats (webp/bmp/tiff) to PNG or keeps valid JPG/PNG for maximum compatibility."""
     ext = Path(filename or "image.png").suffix.lower()
     if ext in (".jpg", ".jpeg"):
         return data, "image.jpg", "image/jpeg"
@@ -208,7 +208,7 @@ async def _upload_temp_image(data: bytes, filename: str = "image.png") -> str | 
     import httpx
     img_bytes, fname, mime = _ensure_standard_image(data, filename)
     async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
-        # 1) uguu.se — temporal (expira automáticamente en 3h) y sirve imagen cruda directa (image/*)
+        # 1) uguu.se — temporary (expires automatically after 3h) and serves the raw image directly (image/*)
         try:
             r = await client.post(
                 "https://uguu.se/upload",
@@ -223,7 +223,7 @@ async def _upload_temp_image(data: bytes, filename: str = "image.png") -> str | 
                     return u
         except Exception:
             pass
-        # 2) Fallback: litterbox.catbox.moe (expira en 1h, imagen directa)
+        # 2) Fallback: litterbox.catbox.moe (expires after 1h, direct image)
         try:
             r = await client.post(
                 "https://litterbox.catbox.moe/resources/internals/api.php",
@@ -305,7 +305,7 @@ async def web_reverse_image_search(data: bytes, filename: str = "image.png") -> 
         enc = quote(temp_url, safe="")
         engine_links = [
             {"name": "Google Lens", "url": f"https://lens.google.com/uploadbyurl?url={enc}"},
-            {"name": "Yandex Imágenes", "url": f"https://yandex.com/images/search?rpt=imageview&url={enc}"},
+            {"name": "Yandex Images", "url": f"https://yandex.com/images/search?rpt=imageview&url={enc}"},
             {"name": "Bing Visual Search", "url": f"https://www.bing.com/images/search?view=detailv2&iss=sbi&form=SBIVSP&sbisrc=UrlPaste&q=imgurl:{enc}"},
             {"name": "TinEye", "url": f"https://tineye.com/search?url={enc}"},
             {"name": "SauceNAO", "url": f"https://saucenao.com/search.php?url={enc}"},

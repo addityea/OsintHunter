@@ -8,7 +8,7 @@ from ..util import social_from_url
 from .base import Module, Skip, register
 
 # ---------------------------------------------------------------------------
-# 1. Agregadores de enlaces (Linktree, Beacons, Carrd, Bio.link, Bento, etc.)
+# 1. Link aggregators (Linktree, Beacons, Carrd, Bio.link, Bento, etc.)
 # ---------------------------------------------------------------------------
 
 AGGREGATOR_HOSTS = (
@@ -25,8 +25,8 @@ AGGREGATOR_HOSTS = (
 @register
 class LinkAggregators(Module):
     name = "link_aggregators"
-    title = "Agregadores de enlaces"
-    description = "Extrae perfiles sociales y enlaces desde Linktree, Beacons, Carrd, Bio.link, Bento.me, About.me y AllMyLinks."
+    title = "Link aggregators"
+    description = "Extracts social profiles and links from Linktree, Beacons, Carrd, Bio.link, Bento.me, About.me and AllMyLinks."
     inputs = ("url", "account")
     auto = True
     sources = ("Linktree", "Beacons", "Carrd", "Bio.link", "Bento.me", "About.me", "AllMyLinks")
@@ -34,14 +34,14 @@ class LinkAggregators(Module):
     async def run(self, ctx):
         url = (ctx.entity.get("attrs") or {}).get("url") or ctx.value
         if not str(url).startswith(("http://", "https://")):
-            raise Skip("No es una URL")
+            raise Skip("Not a URL")
         host = (urlparse(url).hostname or "").lower()
         if not any(h in host for h in AGGREGATOR_HOSTS):
-            raise Skip("No es un agregador de enlaces conocido")
+            raise Skip("Not a known link aggregator")
 
         r = await ctx.get_stealth(url)
         if r.status_code != 200:
-            ctx.message = f"Agregador respondió {r.status_code}"
+            ctx.message = f"Aggregator answered {r.status_code}"
             return
 
         links = set(re.findall(r'href=["\'](https?://[^"\'\s<>]+)["\']', r.text, re.IGNORECASE))
@@ -52,16 +52,16 @@ class LinkAggregators(Module):
                 continue
             plat, handle = social_from_url(link)
             if plat and handle:
-                ctx.add("account", f"{plat}: {handle}", {"Plataforma": plat, "url": link, "_links": [[plat, link]]}, rel="enlaza a")
+                ctx.add("account", f"{plat}: {handle}", {"Platform": plat, "url": link, "_links": [[plat, link]]}, rel="links to")
                 added += 1
             elif lhost and not any(x in lhost for x in ("w3.org", "schema.org", "googleapis.com", "gstatic.com", "cloudflare.com")):
-                ctx.add("url", link, {"_links": [["Abrir", link]]}, rel="enlaza a", pivot=False)
+                ctx.add("url", link, {"_links": [["Open", link]]}, rel="links to", pivot=False)
                 added += 1
-        ctx.message = f"{added} enlaces extraídos"
+        ctx.message = f"{added} links extracted"
 
 
 # ---------------------------------------------------------------------------
-# 2. Dominio/Web avanzado gratis (mmh3 favicon, GA/GTM/AdSense, stack, robots/sitemap/security.txt)
+# 2. Free advanced domain/web analysis (mmh3 favicon, GA/GTM/AdSense, stack, robots/sitemap/security.txt)
 # ---------------------------------------------------------------------------
 
 TECH_FINGERPRINTS: dict[str, tuple[str, ...]] = {
@@ -79,8 +79,8 @@ TECH_FINGERPRINTS: dict[str, tuple[str, ...]] = {
 @register
 class DomainDeepFree(Module):
     name = "domain_deep_free"
-    title = "Análisis web profundo (gratis)"
-    description = "Calcula hash mmh3 del favicon (pivote Shodan), extrae IDs GA/GTM/AdSense, detecta stack tecnológico y lee robots/sitemap/security.txt."
+    title = "Deep web analysis (free)"
+    description = "Computes the mmh3 hash of the favicon (Shodan pivot), extracts GA/GTM/AdSense IDs, detects the tech stack and reads robots/sitemap/security.txt."
     inputs = ("domain",)
     sources = ("HTTP", "mmh3", "robots.txt", "security.txt")
 
@@ -132,14 +132,14 @@ class DomainDeepFree(Module):
             attrs["AdSense"] = ", ".join(adsense_ids[:5])
         if fav_hash is not None:
             attrs["Favicon mmh3"] = str(fav_hash)
-            attrs["_links"] = [["Buscar favicon en Shodan", f"https://www.shodan.io/search?query=http.favicon.hash%3A{fav_hash}"]]
+            attrs["_links"] = [["Search favicon on Shodan", f"https://www.shodan.io/search?query=http.favicon.hash%3A{fav_hash}"]]
         if found_files:
             attrs["Archivos"] = ", ".join(found_files)
 
         if attrs:
             ctx.enrich(attrs)
 
-        # Pivote inverso gratuito (HackerTarget): encontrar otros dominios con el mismo Google Analytics / AdSense
+        # Free reverse pivot (HackerTarget): find other domains sharing the same Google Analytics / AdSense
         sibling_domains: set[str] = set()
         for tag_id in (ga_ids[:2] + adsense_ids[:2]):
             try:
@@ -149,28 +149,28 @@ class DomainDeepFree(Module):
                         d_cand = line.strip().lower()
                         if d_cand and "." in d_cand and " " not in d_cand and d_cand != dom:
                             sibling_domains.add(d_cand)
-                            ctx.add("domain", d_cand, {"Pivote": f"Comparte ID {tag_id}"}, rel=f"mismo Analytics ({tag_id})", pivot=False)
+                            ctx.add("domain", d_cand, {"Pivot": f"Shares ID {tag_id}"}, rel=f"same Analytics ({tag_id})", pivot=False)
             except Exception:
                 pass
 
-        # Reverse Host / Shared IP (sólo si NO está detrás de Cloudflare para evitar ruido de CDN)
+        # Reverse Host / Shared IP (only if NOT behind Cloudflare to avoid CDN noise)
         if "Cloudflare" not in techs:
             try:
                 hr = await ctx.http.get("https://api.hackertarget.com/reverseiplookup/", params={"q": dom}, timeout=10)
                 if hr.status_code == 200 and "API count exceeded" not in hr.text and "No DNS" not in hr.text:
                     hosts = [l.strip().lower() for l in hr.text.splitlines() if "." in l.strip() and " " not in l.strip() and l.strip().lower() != dom]
-                    # Si hay pocos dominios (<=15), suele ser servidor dedicado / VPS del mismo dueño
+                    # If there are few domains (<=15), it's usually a dedicated server / VPS of the same owner
                     if 1 <= len(hosts) <= 15:
                         for h_cand in hosts[:10]:
                             if h_cand not in sibling_domains:
-                                ctx.add("domain", h_cand, {"Pivote": f"Alojado en el mismo servidor que {dom}"}, rel="mismo servidor", pivot=False)
+                                ctx.add("domain", h_cand, {"Pivote": f"Hosted on the same server as {dom}"}, rel="same server", pivot=False)
                                 sibling_domains.add(h_cand)
             except Exception:
                 pass
 
         ctx.message = (
             f"Stack: {len(techs)} · IDs: {len(ga_ids) + len(gtm_ids) + len(adsense_ids)}"
-            f" · Dominios hermanos: {len(sibling_domains)} · Archivos: {len(found_files)}"
+            f" · Sibling domains: {len(sibling_domains)} · Files: {len(found_files)}"
         )
 
 
@@ -182,7 +182,7 @@ class DomainDeepFree(Module):
 class WaybackCdx(Module):
     name = "wayback_cdx"
     title = "Wayback Machine CDX"
-    description = "Lista rutas históricas interesantes (PDFs, paneles, endpoints) en archive.org."
+    description = "Lists interesting historical paths (PDFs, panels, endpoints) on archive.org."
     inputs = ("domain",)
     sources = ("Wayback CDX",)
     deep = True
@@ -199,7 +199,7 @@ class WaybackCdx(Module):
             },
         )
         if st != 200 or not isinstance(data, list) or len(data) < 2:
-            ctx.message = "Sin registros históricos en Wayback"
+            ctx.message = "No historical records on Wayback"
             return
         interesting = []
         for row in data[1:]:
@@ -209,19 +209,19 @@ class WaybackCdx(Module):
             if any(ext in u.lower() for ext in (".pdf", ".env", ".sql", "admin", "login", "api", "config", "backup")):
                 interesting.append(u)
         for u in interesting[:15]:
-            ctx.add("url", u, {"_links": [["Wayback", f"https://web.archive.org/web/*/{u}"]]}, rel="histórico", pivot=False)
-        ctx.message = f"{len(data) - 1} URLs históricas ({len(interesting)} destacadas)"
+            ctx.add("url", u, {"_links": [["Wayback", f"https://web.archive.org/web/*/{u}"]]}, rel="historical", pivot=False)
+        ctx.message = f"{len(data) - 1} historical URLs ({len(interesting)} featured)"
 
 
 # ---------------------------------------------------------------------------
-# 4. IP BGP / ASN (RIPEstat gratis)
+# 4. IP BGP / ASN (free RIPEstat)
 # ---------------------------------------------------------------------------
 
 @register
 class IpBgp(Module):
     name = "ip_bgp"
-    title = "BGP y ASN (RIPEstat)"
-    description = "Consulta ASN, prefijo anunciado y organización en RIPEstat (gratis, sin clave)."
+    title = "BGP and ASN (RIPEstat)"
+    description = "Looks up ASN, announced prefix and organization in RIPEstat (free, no key)."
     inputs = ("ip",)
     sources = ("RIPEstat",)
 
@@ -231,7 +231,7 @@ class IpBgp(Module):
             params={"resource": ctx.value},
         )
         if st != 200 or not isinstance(data, dict):
-            ctx.message = f"RIPEstat respondió {st}"
+            ctx.message = f"RIPEstat answered {st}"
             return
         d = data.get("data") or {}
         asns = d.get("asns") or []
@@ -245,18 +245,18 @@ class IpBgp(Module):
             })
             ctx.message = f"AS{asn.get('asn')} ({asn.get('holder')})"
         else:
-            ctx.message = "Sin información BGP"
+            ctx.message = "No BGP information"
 
 
 # ---------------------------------------------------------------------------
-# 5. Perfiles de desarrolladores y creadores (gratis)
+# 5. Developer and creator profiles (free)
 # ---------------------------------------------------------------------------
 
 @register
 class DevProfiles(Module):
     name = "dev_profiles"
-    title = "Perfiles Dev y Creadores"
-    description = "Busca el usuario en NPM, PyPI, Crates.io, Hugging Face, Kaggle, GitHub Gists, Letterboxd y SoundCloud."
+    title = "Dev & Creator profiles"
+    description = "Searches the user on NPM, PyPI, Crates.io, Hugging Face, Kaggle, GitHub Gists, Letterboxd and SoundCloud."
     inputs = ("username",)
     sources = ("NPM", "PyPI", "Crates.io", "Hugging Face", "Kaggle", "GitHub Gists", "Letterboxd", "SoundCloud")
 
@@ -277,7 +277,7 @@ class DevProfiles(Module):
                     if plat == "NPM" and isinstance(data, dict) and data.get("total", 0) > 0 or plat == "GitHub Gists" and isinstance(data, list) and len(data) > 0 or plat in ("Crates.io", "Hugging Face") and isinstance(data, dict):
                         ok = True
                 if ok:
-                    ctx.add("account", f"{plat}: {u}", {"Plataforma": plat, "url": prof_url, "_links": [[plat, prof_url]]}, rel="perfil")
+                    ctx.add("account", f"{plat}: {u}", {"Platform": plat, "url": prof_url, "_links": [[plat, prof_url]]}, rel="profile")
                     found += 1
             except Exception:
                 pass
@@ -291,23 +291,23 @@ class DevProfiles(Module):
             try:
                 r = await ctx.http.get(prof_url)
                 if r.status_code == 200:
-                    ctx.add("account", f"{plat}: {u}", {"Plataforma": plat, "url": prof_url, "_links": [[plat, prof_url]]}, rel="perfil")
+                    ctx.add("account", f"{plat}: {u}", {"Platform": plat, "url": prof_url, "_links": [[plat, prof_url]]}, rel="profile")
                     found += 1
             except Exception:
                 pass
 
-        ctx.message = f"{found} perfiles dev/creadores encontrados"
+        ctx.message = f"{found} dev/creator profiles found"
 
 
 # ---------------------------------------------------------------------------
-# 6. Chile extra (fuentes públicas chilenas)
+# 6. Chile extra (public Chilean sources)
 # ---------------------------------------------------------------------------
 
 @register
 class ChileExtra(Module):
     name = "chile_extra"
-    title = "Fuentes públicas Chile (extra)"
-    description = "Genera enlaces de consulta directa en Mercado Público, InfoLobby, Diario Oficial, INAPI, Poder Judicial y SERVEL."
+    title = "Chile public sources (extra)"
+    description = "Generates direct lookup links on Mercado Público, InfoLobby, Diario Oficial, INAPI, Poder Judicial and SERVEL."
     inputs = ("person", "rut", "organization")
     sources = ("Mercado Público", "InfoLobby", "Diario Oficial", "INAPI", "PJUD")
 
@@ -321,7 +321,7 @@ class ChileExtra(Module):
             ["Poder Judicial", "https://oficinajudicialvirtual.pjud.cl/"],
         ]
         ctx.enrich({"_links": links})
-        ctx.message = f"{len(links)} enlaces chilenos añadidos"
+        ctx.message = f"{len(links)} Chilean links added"
 
 
 # ---------------------------------------------------------------------------
@@ -360,10 +360,10 @@ def validate_nif_es(val: str) -> bool:
 @register
 class LatamIds(Module):
     name = "latam_ids"
-    title = "Identificadores LatAm y España"
-    description = "Valida matemáticamente CUIT/CUIL (AR), RUC (PE), NIT (CO), RFC (MX) y NIF (ES) y genera enlaces públicos."
+    title = "LatAm & Spain identifiers"
+    description = "Mathematically validates CUIT/CUIL (AR), RUC (PE), NIT (CO), RFC (MX) and NIF (ES) and generates public links."
     inputs = ("person", "organization", "username")
-    sources = ("Validación matemática",)
+    sources = ("Math validation",)
 
     async def run(self, ctx):
         v = ctx.value.strip().upper()
@@ -371,33 +371,33 @@ class LatamIds(Module):
         links: list[list[str]] = []
 
         if validate_cuit(v):
-            matched.append("CUIT/CUIL (AR) válido")
+            matched.append("CUIT/CUIL (AR) valid")
             links.append(["CUIT Online", f"https://www.cuitonline.com/search.php?q={quote(re.sub(r'\\D', '', v))}"])
         if validate_ruc_pe(v):
-            matched.append("RUC (PE) válido")
+            matched.append("RUC (PE) valid")
             links.append(["SUNAT RUC", "https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp"])
         if validate_nif_es(v):
-            matched.append("NIF (ES) válido")
+            matched.append("NIF (ES) valid")
         if re.match(r"^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$", v):
-            matched.append("Formato RFC (MX)")
+            matched.append("RFC (MX) format")
         if re.match(r"^\d{9,10}-\d$", v):
-            matched.append("Formato NIT (CO)")
+            matched.append("NIT (CO) format")
 
         if not matched:
-            raise Skip("No coincide con formatos CUIT/RUC/NIT/RFC/NIF")
+            raise Skip("Does not match CUIT/RUC/NIT/RFC/NIF formats")
         ctx.enrich({"ID LatAm/ES": ", ".join(matched), **({"_links": links} if links else {})})
         ctx.message = ", ".join(matched)
 
 
 # ---------------------------------------------------------------------------
-# 8. Cripto multi-salto gratis (Mempool.space BTC, Blockscout ETH, ENS)
+# 8. Free multi-hop crypto (Mempool.space BTC, Blockscout ETH, ENS)
 # ---------------------------------------------------------------------------
 
 @register
 class CryptoHops(Module):
     name = "crypto_hops"
-    title = "Cripto transacciones y contrapartes (gratis)"
-    description = "Obtiene transacciones recientes (1 salto) en BTC (Mempool.space) y ETH (Blockscout)."
+    title = "Crypto transactions and counterparties (free)"
+    description = "Fetches recent transactions (1 hop) for BTC (Mempool.space) and ETH (Blockscout)."
     inputs = ("crypto",)
     sources = ("Mempool.space", "Blockscout")
 
@@ -412,16 +412,16 @@ class CryptoHops(Module):
                     to = ((tx.get("to") or {}).get("hash") or "").lower()
                     peer = to if frm == addr.lower() else frm
                     if peer:
-                        ctx.add("crypto", peer, {"Red": "ETH"}, rel="transacción ETH", pivot=False)
-                ctx.message = f"{len(items)} transacciones ETH recientes"
+                        ctx.add("crypto", peer, {"Network": "ETH"}, rel="ETH transaction", pivot=False)
+                ctx.message = f"{len(items)} recent ETH transactions"
                 return
         elif addr.startswith(("1", "3", "bc1")):
             st, txs = await ctx.get_json(f"https://mempool.space/api/address/{addr}/txs")
             if st == 200 and isinstance(txs, list):
                 ctx.enrich({"Transacciones BTC recientes": len(txs)})
-                ctx.message = f"{len(txs)} transacciones BTC recientes"
+                ctx.message = f"{len(txs)} recent BTC transactions"
                 return
-        ctx.message = "Sin transacciones recientes"
+        ctx.message = "No recent transactions"
 
 
 # ---------------------------------------------------------------------------
@@ -432,7 +432,7 @@ class CryptoHops(Module):
 class AhmiaOnion(Module):
     name = "ahmia_onion"
     title = "Ahmia (.onion)"
-    description = "Busca menciones en servicios ocultos .onion a través de ahmia.fi."
+    description = "Searches mentions on .onion hidden services through ahmia.fi."
     inputs = ("username", "email", "domain", "person")
     sources = ("ahmia.fi",)
     deep = True
@@ -441,9 +441,9 @@ class AhmiaOnion(Module):
         url = f"https://ahmia.fi/search/?q={quote(ctx.value)}"
         r = await ctx.http.get(url, module_name=self.name)
         if r.status_code != 200:
-            ctx.message = f"Ahmia respondió {r.status_code}"
+            ctx.message = f"Ahmia answered {r.status_code}"
             return
         onions = sorted(set(re.findall(r"[a-z2-7]{16,56}\.onion", r.text, re.IGNORECASE)))[:10]
         for o in onions:
-            ctx.add("domain", o, {"Red": "Tor .onion"}, rel="mencionado en Tor", pivot=False)
-        ctx.message = f"{len(onions)} dominios .onion encontrados"
+            ctx.add("domain", o, {"Network": "Tor .onion"}, rel="mentioned on Tor", pivot=False)
+        ctx.message = f"{len(onions)} .onion domains found"

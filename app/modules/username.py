@@ -17,7 +17,7 @@ from ..util import URL_RE, clean_emails, social_from_url
 from .base import Module, Skip, register
 
 # ---------------------------------------------------------------------------
-# Perfiles enriquecidos: plataformas con API pública de las que sacamos datos
+# Enriched profiles: platforms with a public API we pull data from
 # ---------------------------------------------------------------------------
 
 PROFILE_URLS = {
@@ -39,7 +39,7 @@ PROFILE_URLS = {
 
 
 class Blocked(Exception):
-    """La plataforma ha limitado o bloqueado la consulta: no sabemos si la cuenta existe."""
+    """The platform has limited or blocked the query: we don't know whether the account exists."""
 
 
 def _txt(html: str | None) -> str:
@@ -67,8 +67,8 @@ async def p_github(ctx, u):
     emails: list[str] = [d.get("email") or ""]
     names: list[str] = []
     own_names = {login.lower(), (d.get("name") or "").strip().lower()} - {""}
-    # emails de commits públicos: primero eventos, después commits de sus repos.
-    # Un push puede incluir commits de otras personas: sólo cuentan los del propio usuario.
+    # emails from public commits: events first, then commits from their repos.
+    # A push can include other people's commits: only the user's own count.
     st, ev = await ctx.get_json(f"https://api.github.com/users/{login}/events/public?per_page=100", headers=h)
     if st == 200 and isinstance(ev, list):
         for e in ev:
@@ -99,14 +99,14 @@ async def p_github(ctx, u):
         "user": login,
         "url": d["html_url"],
         "attrs": {
-            "Nombre": d.get("name"),
+            "Name": d.get("name"),
             "Bio": d.get("bio"),
-            "Empresa": d.get("company"),
-            "Web": d.get("blog"),
-            "Repos públicos": d.get("public_repos"),
-            "Seguidores": d.get("followers"),
-            "Creada": _date(d.get("created_at")),
-            "Nombres en commits": sorted({n for n in names if n}) or None,
+            "Company": d.get("company"),
+            "Website": d.get("blog"),
+            "Public repos": d.get("public_repos"),
+            "Followers": d.get("followers"),
+            "Registered": _date(d.get("created_at")),
+            "Names in commits": sorted({n for n in names if n}) or None,
             "_avatar": d.get("avatar_url"),
         },
         "name": d.get("name"),
@@ -129,11 +129,11 @@ async def p_gitlab(ctx, u):
         "user": base["username"],
         "url": base["web_url"],
         "attrs": {
-            "Nombre": full.get("name"),
+            "Name": full.get("name"),
             "Bio": full.get("bio"),
-            "Organización": full.get("organization"),
-            "Puesto": full.get("job_title"),
-            "Creada": _date(full.get("created_at")),
+            "Organization": full.get("organization"),
+            "Job title": full.get("job_title"),
+            "Registered": _date(full.get("created_at")),
             "_avatar": full.get("avatar_url"),
         },
         "name": full.get("name"),
@@ -167,7 +167,7 @@ async def p_keybase(ctx, u):
         "platform": "Keybase",
         "user": t["basics"]["username"],
         "url": f"https://keybase.io/{t['basics']['username']}",
-        "attrs": {"Nombre": prof.get("full_name"), "Bio": prof.get("bio"), "_avatar": pic},
+        "attrs": {"Name": prof.get("full_name"), "Bio": prof.get("bio"), "_avatar": pic},
         "name": prof.get("full_name"),
         "location": prof.get("location"),
         "urls": urls,
@@ -184,7 +184,7 @@ async def p_hackernews(ctx, u):
         "platform": "Hacker News",
         "user": d["id"],
         "url": f"https://news.ycombinator.com/user?id={d['id']}",
-        "attrs": {"Bio": about, "Karma": d.get("karma"), "Creada": _date(d.get("created"))},
+        "attrs": {"Bio": about, "Karma": d.get("karma"), "Registered": _date(d.get("created"))},
         "bio": about,
     }
 
@@ -199,11 +199,11 @@ async def p_bluesky(ctx, u):
         "user": d["handle"],
         "url": f"https://bsky.app/profile/{d['handle']}",
         "attrs": {
-            "Nombre": d.get("displayName"),
+            "Name": d.get("displayName"),
             "Bio": d.get("description"),
-            "Seguidores": d.get("followersCount"),
-            "Publicaciones": d.get("postsCount"),
-            "Creada": _date(d.get("createdAt")),
+            "Followers": d.get("followersCount"),
+            "Posts": d.get("postsCount"),
+            "Registered": _date(d.get("createdAt")),
             "DID": d.get("did"),
             "_avatar": d.get("avatar"),
         },
@@ -223,11 +223,11 @@ async def p_mastodon(ctx, u):
         "user": d.get("acct"),
         "url": d["url"],
         "attrs": {
-            "Nombre": d.get("display_name"),
+            "Name": d.get("display_name"),
             "Bio": note,
-            "Seguidores": d.get("followers_count"),
-            "Creada": _date(d.get("created_at")),
-            "Campos": fields or None,
+            "Followers": d.get("followers_count"),
+            "Registered": _date(d.get("created_at")),
+            "Fields": fields or None,
             "_avatar": d.get("avatar"),
         },
         "name": d.get("display_name"),
@@ -248,12 +248,12 @@ async def p_telegram(ctx, u):
     photo = re.search(r'<img class="tgme_page_photo_image" src="([^"]+)"', html)
     bio = _txt(desc.group(1)) if desc else ""
     attrs = {
-        "Nombre": _txt(title.group(1)) if title else None,
+        "Name": _txt(title.group(1)) if title else None,
         "Bio": bio,
         "Info": _txt(extra.group(1)) if extra else None,
         "_avatar": photo.group(1) if photo else None,
     }
-    # Los canales públicos tienen vista previa con las últimas publicaciones.
+    # Public channels have a preview with the latest posts.
     posts_text = ""
     r2 = await ctx.http.get(f"https://t.me/s/{u}")
     if r2.status_code == 200 and "tgme_widget_message" in r2.text:
@@ -263,10 +263,10 @@ async def p_telegram(ctx, u):
         posts = [_txt(p) for p in re.findall(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', page, re.DOTALL)]
         dates = re.findall(r'<time datetime="([^"]+)"', page)
         attrs.update({
-            "Tipo": "Canal público",
-            "Suscriptores": counters.get("subscribers") or counters.get("members"),
-            "Última publicación": dates[-1][:10] if dates else None,
-            "Publicaciones recientes": [p[:280] for p in posts[-5:]][::-1] or None,
+            "Type": "Public channel",
+            "Subscribers": counters.get("subscribers") or counters.get("members"),
+            "Last post": dates[-1][:10] if dates else None,
+            "Recent posts": [p[:280] for p in posts[-5:]][::-1] or None,
         })
         posts_text = " ".join(posts[-20:])
     return {
@@ -274,7 +274,7 @@ async def p_telegram(ctx, u):
         "user": u,
         "url": f"https://t.me/{u}",
         "attrs": attrs,
-        "name": attrs["Nombre"],
+        "name": attrs["Name"],
         "bio": bio,
         "emails": clean_emails(posts_text),
     }
@@ -299,14 +299,14 @@ async def p_twitter(ctx, u):
         "user": user.get("screen_name") or u,
         "url": user.get("url") or f"https://x.com/{u}",
         "attrs": {
-            "Nombre": user.get("name"),
+            "Name": user.get("name"),
             "Bio": user.get("description"),
-            "Seguidores": user.get("followers"),
-            "Siguiendo": user.get("following"),
-            "Publicaciones": user.get("tweets"),
-            "Creada": joined,
-            "Verificada": "Sí" if (user.get("verification") or {}).get("verified") else None,
-            "Protegida": "Sí" if user.get("protected") else None,
+            "Followers": user.get("followers"),
+            "Following": user.get("following"),
+            "Posts": user.get("tweets"),
+            "Registered": joined,
+            "Verified": "Yes" if (user.get("verification") or {}).get("verified") else None,
+            "Protected": "Yes" if user.get("protected") else None,
             "_avatar": (user.get("avatar_url") or "").replace("_normal.", "_400x400.") or None,
         },
         "name": user.get("name"),
@@ -317,13 +317,13 @@ async def p_twitter(ctx, u):
 
 
 def _sleep_window(hours: Counter) -> str | None:
-    """Estima la zona horaria buscando las 6 horas seguidas con menos actividad (se asume que duerme de 1 a 7)."""
+    """Estimates the time zone by finding the 6 consecutive hours with the least activity (assumes they sleep between 1 and 7 a.m.)."""
     total = sum(hours.values())
     if total < 30:
         return None
     start = min(range(24), key=lambda s: sum(hours[(s + i) % 24] for i in range(6)))
     offset = (1 - start + 12) % 24 - 12
-    return f"UTC{offset:+d} aprox. (inactivo entre las {start:02d}h y {(start + 6) % 24:02d}h UTC, {total} comentarios)"
+    return f"UTC{offset:+d} approx. (inactive between {start:02d}:00 and {(start + 6) % 24:02d}:00 UTC, {total} comments)"
 
 
 async def p_reddit(ctx, u):
@@ -340,10 +340,10 @@ async def p_reddit(ctx, u):
     last = [x for x in (meta.get("last_comment_at"), meta.get("last_post_at")) if x]
     attrs = {
         "Karma": meta.get("total_karma"),
-        "Comentarios": meta.get("num_comments"),
-        "Publicaciones": meta.get("num_posts"),
-        "Primera actividad": _date(min(first)) if first else None,
-        "Última actividad": _date(max(last)) if last else None,
+        "Comments": meta.get("num_comments"),
+        "Posts": meta.get("num_posts"),
+        "First activity": _date(min(first)) if first else None,
+        "Last activity": _date(max(last)) if last else None,
     }
     emails: list[str] = []
     st, c = await ctx.get_json(f"{base}/comments/search",
@@ -352,9 +352,9 @@ async def p_reddit(ctx, u):
     if st == 200 and comments:
         subs = Counter(x.get("subreddit") for x in comments if x.get("subreddit"))
         hours = Counter(time.gmtime(x["created_utc"]).tm_hour for x in comments if x.get("created_utc"))
-        attrs["Subreddits frecuentes"] = [f"r/{s} ({n})" for s, n in subs.most_common(10)]
-        attrs["Horas más activas (UTC)"] = [f"{h:02d}h" for h, _ in hours.most_common(3)]
-        attrs["Zona horaria estimada"] = _sleep_window(hours)
+        attrs["Frequent subreddits"] = [f"r/{s} ({n})" for s, n in subs.most_common(10)]
+        attrs["Most active hours (UTC)"] = [f"{h:02d}h" for h, _ in hours.most_common(3)]
+        attrs["Estimated time zone"] = _sleep_window(hours)
         emails = clean_emails(" ".join(x.get("body") or "" for x in comments))
     return {
         "platform": "Reddit",
@@ -384,10 +384,10 @@ async def p_youtube(ctx, u):
         "user": u,
         "url": meta.get("vanityChannelUrl") or f"https://www.youtube.com/@{u}",
         "attrs": {
-            "Nombre": meta.get("title"),
+            "Name": meta.get("title"),
             "Bio": meta.get("description"),
-            "ID del canal": meta.get("externalId"),
-            "Suscriptores": subs.group(1) if subs else None,
+            "Channel ID": meta.get("externalId"),
+            "Subscribers": subs.group(1) if subs else None,
             "_avatar": thumbs[-1]["url"] if thumbs else None,
         },
         "bio": meta.get("description"),
@@ -410,12 +410,12 @@ async def p_twitch(ctx, u):
         "user": user["login"],
         "url": f"https://www.twitch.tv/{user['login']}",
         "attrs": {
-            "Nombre visible": user.get("displayName"),
+            "Display name": user.get("displayName"),
             "Bio": user.get("description"),
-            "Seguidores": (user.get("followers") or {}).get("totalCount"),
-            "Creada": _date(user.get("createdAt")),
-            "Última emisión": _date(lb.get("startedAt")),
-            "Título última emisión": lb.get("title"),
+            "Followers": (user.get("followers") or {}).get("totalCount"),
+            "Registered": _date(user.get("createdAt")),
+            "Last stream": _date(lb.get("startedAt")),
+            "Last stream title": lb.get("title"),
             "_avatar": user.get("profileImageURL"),
         },
         "bio": user.get("description"),
@@ -427,7 +427,7 @@ IG_COUNTS = re.compile(r"^([\d.,]+[KMB]?) Followers, ([\d.,]+[KMB]?) Following, 
 
 
 async def _instagram_preview(ctx, u):
-    """La API limita por IP muy rápido; la vista previa para enlaces (la que leen Facebook o WhatsApp) sigue respondiendo."""
+    """The API rate-limits by IP very fast; the link preview (the one Facebook or WhatsApp reads) keeps responding."""
     r = await ctx.http.get(f"https://www.instagram.com/{u}/", headers={"User-Agent": "facebookexternalhit/1.1"})
     page = re.search(r'"pageID":"(\w+)"', r.text) if r.status_code == 200 else None
     if page and page.group(1) == "httpErrorPage":
@@ -444,12 +444,12 @@ async def _instagram_preview(ctx, u):
         "user": user,
         "url": f"https://www.instagram.com/{user}",
         "attrs": {
-            "Nombre": name if name and name != user else None,
-            "Seguidores": counts and counts.group(1),
-            "Siguiendo": counts and counts.group(2),
-            "Publicaciones": counts and counts.group(3),
-            "ID de Instagram": pid and pid.group(1),
-            "Nota": "Datos de la vista previa pública (Instagram limitó su API): sin bio ni enlaces",
+            "Name": name if name and name != user else None,
+            "Followers": counts and counts.group(1),
+            "Following": counts and counts.group(2),
+            "Posts": counts and counts.group(3),
+            "Instagram ID": pid and pid.group(1),
+            "Note": "Data from the public preview (Instagram rate-limited its API): no bio or links",
             "_avatar": meta.get("image"),
         },
         "name": name,
@@ -460,7 +460,7 @@ _PACE: dict[str, list] = {}
 
 
 async def _paced(platform: str, gap: float) -> None:
-    """Espacia las consultas a redes que limitan por IP en cuanto reciben varias seguidas."""
+    """Spaces out queries to networks that rate-limit by IP once they get several in a row."""
     slot = _PACE.setdefault(platform, [asyncio.Lock(), 0.0])
     async with slot[0]:
         wait = slot[1] + gap - time.monotonic()
@@ -488,15 +488,15 @@ async def p_instagram(ctx, u):
         "user": user.get("username") or u,
         "url": f"https://www.instagram.com/{user.get('username') or u}",
         "attrs": {
-            "Nombre": user.get("full_name"),
+            "Name": user.get("full_name"),
             "Bio": user.get("biography"),
-            "Seguidores": (user.get("edge_followed_by") or {}).get("count"),
-            "Siguiendo": (user.get("edge_follow") or {}).get("count"),
-            "Publicaciones": (user.get("edge_owner_to_timeline_media") or {}).get("count"),
-            "Privada": "Sí" if user.get("is_private") else None,
-            "Verificada": "Sí" if user.get("is_verified") else None,
-            "Categoría": user.get("category_name"),
-            "Teléfono de empresa": user.get("business_phone_number"),
+            "Followers": (user.get("edge_followed_by") or {}).get("count"),
+            "Following": (user.get("edge_follow") or {}).get("count"),
+            "Posts": (user.get("edge_owner_to_timeline_media") or {}).get("count"),
+            "Private": "Yes" if user.get("is_private") else None,
+            "Verified": "Yes" if user.get("is_verified") else None,
+            "Category": user.get("category_name"),
+            "Business phone": user.get("business_phone_number"),
             "_avatar": user.get("profile_pic_url_hd") or user.get("profile_pic_url"),
         },
         "name": user.get("full_name"),
@@ -511,7 +511,7 @@ MOBILE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit
 
 
 async def _tiktok_oembed(ctx, u):
-    """Respaldo: el servicio de incrustación sólo dice si el perfil existe y su nombre visible."""
+    """Fallback: the embed service only says whether the profile exists and its display name."""
     r = await ctx.http.get("https://www.tiktok.com/oembed", params={"url": f"https://www.tiktok.com/@{u}"})
     if r.status_code == 400:
         return None
@@ -526,7 +526,7 @@ async def _tiktok_oembed(ctx, u):
         "platform": "TikTok",
         "user": user,
         "url": f"https://www.tiktok.com/@{user}",
-        "attrs": {"Nombre": d.get("author_name"), "Nota": "Datos mínimos (TikTok no dejó ver el perfil completo)"},
+        "attrs": {"Name": d.get("author_name"), "Note": "Minimal data (TikTok didn't show the full profile)"},
         "name": d.get("author_name"),
     }
 
@@ -535,7 +535,7 @@ async def p_tiktok(ctx, u):
     if not re.match(r"^[A-Za-z0-9_.]{2,24}$", u):
         return None
     await _paced("TikTok", 1.0)
-    # a un navegador de escritorio le sale el muro anti-bots; la versión móvil trae los datos del perfil
+    # a desktop browser hits the anti-bot wall; the mobile version brings the profile data
     r = await ctx.http.get(f"https://www.tiktok.com/@{u}", headers={"User-Agent": MOBILE_UA})
     m = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', r.text, re.DOTALL)
     detail = None
@@ -555,16 +555,16 @@ async def p_tiktok(ctx, u):
         "user": user.get("uniqueId") or u,
         "url": f"https://www.tiktok.com/@{user.get('uniqueId') or u}",
         "attrs": {
-            "Nombre": user.get("nickname"),
+            "Name": user.get("nickname"),
             "Bio": user.get("signature"),
-            "Seguidores": stats.get("followerCount"),
-            "Siguiendo": stats.get("followingCount"),
-            "Me gusta": stats.get("heartCount"),
-            "Vídeos": stats.get("videoCount"),
-            "Creada": _date(user.get("createTime")),
-            "Región": user.get("region"),
-            "Verificada": "Sí" if user.get("verified") else None,
-            "Privada": "Sí" if user.get("privateAccount") else None,
+            "Followers": stats.get("followerCount"),
+            "Following": stats.get("followingCount"),
+            "Likes": stats.get("heartCount"),
+            "Videos": stats.get("videoCount"),
+            "Registered": _date(user.get("createTime")),
+            "Region": user.get("region"),
+            "Verified": "Yes" if user.get("verified") else None,
+            "Private": "Yes" if user.get("privateAccount") else None,
             "_avatar": user.get("avatarLarger"),
         },
         "name": user.get("nickname"),
@@ -581,11 +581,11 @@ async def p_chesscom(ctx, u):
         "user": d["username"],
         "url": d.get("url") or f"https://www.chess.com/member/{d['username']}",
         "attrs": {
-            "Nombre": d.get("name"),
-            "País": (d.get("country") or "").rsplit("/", 1)[-1] or None,
-            "Seguidores": d.get("followers"),
-            "Creada": _date(d.get("joined")),
-            "Última conexión": _date(d.get("last_online")),
+            "Name": d.get("name"),
+            "Country": (d.get("country") or "").rsplit("/", 1)[-1] or None,
+            "Followers": d.get("followers"),
+            "Registered": _date(d.get("joined")),
+            "Last seen": _date(d.get("last_online")),
             "_avatar": d.get("avatar"),
         },
         "name": d.get("name"),
@@ -603,8 +603,8 @@ async def p_lichess(ctx, u):
         "platform": "Lichess",
         "user": d["username"],
         "url": d.get("url") or f"https://lichess.org/@/{d['username']}",
-        "attrs": {"Nombre": name, "Bio": prof.get("bio"), "País": prof.get("flag") or prof.get("country"),
-                  "Creada": _date(d.get("createdAt")), "Última conexión": _date(d.get("seenAt"))},
+        "attrs": {"Name": name, "Bio": prof.get("bio"), "Country": prof.get("flag") or prof.get("country"),
+                  "Registered": _date(d.get("createdAt")), "Last seen": _date(d.get("seenAt"))},
         "name": name,
         "location": prof.get("location"),
         "bio": (prof.get("bio") or "") + " " + (prof.get("links") or ""),
@@ -624,12 +624,12 @@ async def p_duolingo(ctx, u):
         "user": x["username"],
         "url": f"https://www.duolingo.com/profile/{x['username']}",
         "attrs": {
-            "Nombre": x.get("name"),
+            "Name": x.get("name"),
             "Bio": x.get("bio"),
-            "Racha": x.get("streak"),
-            "XP total": x.get("totalXp"),
-            "Idiomas": [c.get("title") for c in x.get("courses") or [] if c.get("title")] or None,
-            "Creada": _date(x.get("creationDate")),
+            "Streak": x.get("streak"),
+            "Total XP": x.get("totalXp"),
+            "Languages": [c.get("title") for c in x.get("courses") or [] if c.get("title")] or None,
+            "Registered": _date(x.get("creationDate")),
             "_avatar": f"https:{pic}/xlarge" if pic and pic.startswith("//") else None,
         },
         "name": x.get("name"),
@@ -650,8 +650,8 @@ async def p_roblox(ctx, u):
         "platform": "Roblox",
         "user": data[0]["name"],
         "url": f"https://www.roblox.com/users/{uid}/profile",
-        "attrs": {"Nombre visible": data[0].get("displayName"), "Bio": full.get("description"),
-                  "Creada": _date(full.get("created")), "Baneado": full.get("isBanned") or None, "ID": uid},
+        "attrs": {"Display name": data[0].get("displayName"), "Bio": full.get("description"),
+                  "Registered": _date(full.get("created")), "Banned": full.get("isBanned") or None, "ID": uid},
         "bio": full.get("description"),
     }
 
@@ -682,11 +682,11 @@ async def p_steam(ctx, u):
         "user": u,
         "url": f"https://steamcommunity.com/id/{u}",
         "attrs": {
-            "Nombre visible": g("steamID"),
-            "Nombre real": g("realname"),
+            "Display name": g("steamID"),
+            "Real name": g("realname"),
             "SteamID64": g("steamID64"),
-            "Miembro desde": g("memberSince"),
-            "Resumen": _txt(g("summary")),
+            "Member since": g("memberSince"),
+            "Summary": _txt(g("summary")),
             "_avatar": g("avatarFull"),
         },
         "name": g("realname"),
@@ -703,7 +703,7 @@ async def p_devto(ctx, u):
         "platform": "Dev.to",
         "user": d["username"],
         "url": f"https://dev.to/{d['username']}",
-        "attrs": {"Nombre": d.get("name"), "Bio": d.get("summary"), "Creada": d.get("joined_at"),
+        "attrs": {"Name": d.get("name"), "Bio": d.get("summary"), "Registered": d.get("joined_at"),
                   "_avatar": d.get("profile_image")},
         "name": d.get("name"),
         "location": d.get("location"),
@@ -720,7 +720,7 @@ async def p_dockerhub(ctx, u):
         "platform": "Docker Hub",
         "user": d["username"],
         "url": f"https://hub.docker.com/u/{d['username']}",
-        "attrs": {"Nombre": d.get("full_name"), "Empresa": d.get("company"), "Creada": _date(d.get("date_joined")),
+        "attrs": {"Name": d.get("full_name"), "Company": d.get("company"), "Registered": _date(d.get("date_joined")),
                   "_avatar": d.get("gravatar_url")},
         "name": d.get("full_name"),
         "location": d.get("location"),
@@ -737,8 +737,8 @@ async def p_lobsters(ctx, u):
         "platform": "Lobsters",
         "user": d["username"],
         "url": f"https://lobste.rs/~{d['username']}",
-        "attrs": {"Bio": _txt(d.get("about")), "Karma": d.get("karma"), "Creada": _date(d.get("created_at")),
-                  "Invitado por": d.get("invited_by_user"),
+        "attrs": {"Bio": _txt(d.get("about")), "Karma": d.get("karma"), "Registered": _date(d.get("created_at")),
+                  "Invited by": d.get("invited_by_user"),
                   "_avatar": f"https://lobste.rs{avatar}" if avatar and avatar.startswith("/") else avatar},
         "bio": _txt(d.get("about")),
         "linked": [("GitHub", d.get("github_username")), ("X/Twitter", d.get("twitter_username"))],
@@ -760,9 +760,9 @@ async def p_stackoverflow(ctx, u):
         "platform": "Stack Overflow",
         "user": x.get("display_name"),
         "url": x.get("link") or f"https://stackoverflow.com/users/{x['user_id']}",
-        "attrs": {"Reputación": x.get("reputation"), "Creada": _date(x.get("creation_date")),
-                  "Última conexión": _date(x.get("last_access_date")), "ID": x.get("user_id"),
-                  "Otros con el mismo nombre": len(exact) - 1 or None, "_avatar": x.get("profile_image")},
+        "attrs": {"Reputation": x.get("reputation"), "Registered": _date(x.get("creation_date")),
+                  "Last seen": _date(x.get("last_access_date")), "ID": x.get("user_id"),
+                  "Others with the same name": len(exact) - 1 or None, "_avatar": x.get("profile_image")},
         "location": x.get("location"),
         "urls": [x.get("website_url")],
     }
@@ -776,7 +776,7 @@ PROFILE_CHECKS = {
     "X/Twitter": p_twitter, "Reddit": p_reddit, "YouTube": p_youtube, "Twitch": p_twitch,
     "Instagram": p_instagram, "TikTok": p_tiktok, "Lobsters": p_lobsters, "Stack Overflow": p_stackoverflow,
 }
-# nombres equivalentes en la base de Sherlock, para no repetirlos en el barrido
+# equivalent names in the Sherlock database, so the sweep doesn't repeat them
 COVERED_BY_PROFILES = {n.lower() for n in PROFILE_CHECKS} | {
     "hackernews", "chess", "docker hub", "devto", "dev community", "mastodon.social", "mastodon (mastodon.social)",
     "steam community (user)", "steamid", "minecraft", "roblox", "lichess", "bluesky", "twitter", "x",
@@ -797,14 +797,14 @@ def _norm_url(u: str | None) -> str | None:
 
 def add_profile(ctx, res: dict, parent: str | None = None) -> str | None:
     attrs = {k: v for k, v in res.get("attrs", {}).items()}
-    attrs.update({"Plataforma": res["platform"], "Usuario": res.get("user"), "_links": [["Abrir perfil", res["url"]]]})
-    acc = ctx.add("account", res["url"], attrs, rel="cuenta", parent=parent, pivot=False)
+    attrs.update({"Platform": res["platform"], "Username": res.get("user"), "_links": [["Open profile", res["url"]]]})
+    acc = ctx.add("account", res["url"], attrs, rel="account", parent=parent, pivot=False)
     if not acc:
         return None
     if res.get("name") and len(res["name"]) > 2 and " " in res["name"].strip():
-        ctx.add("person", res["name"], rel="nombre", parent=acc, pivot=False)
+        ctx.add("person", res["name"], rel="name", parent=acc, pivot=False)
     if res.get("location"):
-        ctx.add("location", res["location"], rel="ubicación declarada", parent=acc)
+        ctx.add("location", res["location"], rel="declared location", parent=acc)
     text = " ".join(str(x) for x in (res.get("bio"), attrs.get("Bio")) if x)
     for e in list(res.get("emails") or []) + clean_emails(text):
         if e and "@" in e:
@@ -816,7 +816,7 @@ def add_profile(ctx, res: dict, parent: str | None = None) -> str | None:
         if s:
             linked.append(s)
         else:
-            ctx.add("url", u, {"_links": [["Abrir", u]]}, rel="web", parent=acc, pivot=False)
+            ctx.add("url", u, {"_links": [["Open", u]]}, rel="web", parent=acc, pivot=False)
     current = (ctx.value or "").lower()
     for platform, user in linked:
         user = user.strip().lstrip("@")
@@ -824,19 +824,19 @@ def add_profile(ctx, res: dict, parent: str | None = None) -> str | None:
         if not tpl or platform == "Mastodon":
             continue
         url = tpl.format(user)
-        other = ctx.add("account", url, {"Plataforma": platform, "Usuario": user, "_links": [["Abrir perfil", url]],
-                                         "Verificación": f"Enlazada desde {res['platform']}"},
-                        rel="enlaza a", parent=acc, pivot=False)
+        other = ctx.add("account", url, {"Platform": platform, "Username": user, "_links": [["Open profile", url]],
+                                         "Verification": f"Linked from {res['platform']}"},
+                        rel="links to", parent=acc, pivot=False)
         if user.lower() != current and other:
-            ctx.add("username", user, rel="usuario", parent=other)
+            ctx.add("username", user, rel="user", parent=other)
     return acc
 
 
 @register
 class UsernameProfiles(Module):
     name = "username_profiles"
-    title = "Perfiles con datos"
-    description = "Busca el usuario en plataformas con API pública y extrae nombre, bio, ubicación, emails de commits y cuentas enlazadas."
+    title = "Profiles with data"
+    description = "Looks up the username on platforms with a public API and extracts name, bio, location, commit emails and linked accounts."
     inputs = ("username",)
     optional_keys = ("github",)
     sources = tuple(PROFILE_CHECKS)
@@ -853,14 +853,14 @@ class UsernameProfiles(Module):
             elif isinstance(res, Blocked):
                 blocked.append(str(res))
         ctx.enrich({"_bloq_perfiles": blocked}, replace=True)
-        msg = f"Encontrado en {len(found)} de {len(PROFILE_CHECKS)}: {', '.join(found)}" if found else "Sin perfiles"
+        msg = f"Found on {len(found)} of {len(PROFILE_CHECKS)}: {', '.join(found)}" if found else "No profiles"
         if blocked:
-            msg += f" · no se pudo comprobar (limitado): {', '.join(blocked)}"
+            msg += f" · couldn't check (rate-limited): {', '.join(blocked)}"
         ctx.message = msg
 
 
 # ---------------------------------------------------------------------------
-# Barrido masivo (formato de datos compatible con Sherlock)
+# Mass sweep (Sherlock-compatible data format)
 # ---------------------------------------------------------------------------
 
 SHERLOCK_URL = "https://raw.githubusercontent.com/sherlock-project/sherlock/master/sherlock_project/resources/data.json"
@@ -1116,7 +1116,7 @@ async def check_site(http: httpx.AsyncClient, site: dict, username: str, timeout
     except (httpx.HTTPError, ValueError):
         res = "error"
 
-    # Si httpx fue bloqueado por firma TLS/WAF, reintenta con huella TLS de Chrome (curl_cffi)
+    # If httpx got blocked by TLS/WAF fingerprint, retry with a Chrome TLS fingerprint (curl_cffi)
     if res == "blocked" and stealth_session is not None and method in ("GET", "POST", "HEAD"):
         try:
             r2 = await stealth_session.request(
@@ -1150,7 +1150,7 @@ def sweep_targets(sites: dict) -> dict:
 
 
 async def sweep_sites(ctx, sites: dict, u: str, concurrency: int, timeout: float, pause: float = 0) -> dict:
-    """Comprueba el usuario en cada sitio; lo realmente bloqueado queda en stats["pending"] (sitio → URL)."""
+    """Checks the username on each site; what's genuinely blocked stays in stats["pending"] (site → URL)."""
     sem = asyncio.Semaphore(concurrency)
     stats = {"found": 0, "blocked": 0, "error": 0, "false_positive": 0, "pending": {}}
 
@@ -1176,9 +1176,9 @@ async def sweep_sites(ctx, sites: dict, u: str, concurrency: int, timeout: float
                 stats["found"] += 1
                 ctx.add(
                     "account", url,
-                    {"Plataforma": name, "Usuario": u, "_links": [["Abrir perfil", url]],
-                     "Verificación": "Existe (comprobado contra usuario inventado)"},
-                    rel="cuenta", pivot=False,
+                    {"Platform": name, "Username": u, "_links": [["Open profile", url]],
+                     "Verification": "Exists (checked against a made-up username)"},
+                    rel="account", pivot=False,
                 )
             elif res == "blocked":
                 stats["blocked"] += 1
@@ -1200,34 +1200,34 @@ async def sweep_sites(ctx, sites: dict, u: str, concurrency: int, timeout: float
 @register
 class UsernameSweep(Module):
     name = "username_sweep"
-    title = "Barrido de usuario (400+ sitios)"
-    description = "Comprueba si el usuario existe en cientos de webs y descarta falsos positivos repitiendo la prueba con un usuario inventado."
+    title = "Username sweep (400+ sites)"
+    description = "Checks whether the username exists on hundreds of sites and rules out false positives by repeating the test with a made-up username."
     inputs = ("username",)
-    sources = ("Base de sitios de Sherlock", "Lista propia")
+    sources = ("Sherlock site database", "Own list")
     timeout = 300
 
     async def run(self, ctx):
         u = ctx.value
         if not re.match(r"^[\w.\-]{2,40}$", u, re.UNICODE):
-            raise Skip("El usuario contiene caracteres que las webs no aceptan")
+            raise Skip("The username contains characters websites don't accept")
         include_maigret = True if getattr(ctx.job, "preset", None) == "deep" else None
         selected = sweep_targets(await load_sites(ctx.http, include_maigret=include_maigret))
         stats = await sweep_sites(ctx, selected, u, 48, float(settings.get("username_timeout", 15)))
         ctx.enrich({"_bloq_sitios": stats["pending"]}, replace=True)
         ctx.message = (
-            f"{stats['found']} perfiles en {len(selected)} sitios · {stats['false_positive']} falsos positivos descartados"
-            f" · {stats['blocked']} bloqueados · {stats['error']} sin respuesta"
+            f"{stats['found']} profiles on {len(selected)} sites · {stats['false_positive']} false positives ruled out"
+            f" · {stats['blocked']} blocked · {stats['error']} without answer"
         )
 
 
 @register
 class RetryBlocked(Module):
     name = "retry_blocked"
-    title = "Reintentar lo bloqueado"
-    description = ("Vuelve a probar, más despacio y en varias rondas, las redes y sitios que limitaron o bloquearon la "
-                   "búsqueda. Lo que siga bloqueado (protecciones anti-bots) queda en una lista para que lo abras tú.")
+    title = "Retry what was blocked"
+    description = ("Tries again, more slowly and in several rounds, the networks and sites that rate-limited or blocked the "
+                   "search. Whatever stays blocked (anti-bot protection) is left in a list for you to open yourself.")
     inputs = ("username",)
-    sources = ("Perfiles con datos", "Barrido de usuario (400+ sitios)")
+    sources = ("Profiles with data", "Username sweep (400+ sites)")
     timeout = 300
     deep = True
 
@@ -1235,7 +1235,7 @@ class RetryBlocked(Module):
         u = ctx.value
         a = ctx.entity.get("attrs") or {}
         before = set(ctx.job.created)
-        # sin registro de lo bloqueado (casos analizados con versiones anteriores) se repite todo
+        # with no record of what was blocked (cases analyzed with earlier versions), everything is redone
 
         async def profiles():
             pending = [p for p in a.get("_bloq_perfiles", PROFILE_CHECKS) if p in PROFILE_CHECKS]
@@ -1267,16 +1267,16 @@ class RetryBlocked(Module):
         left_profiles, left_sites = await asyncio.gather(profiles(), sites())
         ctx.enrich({"_bloq_perfiles": left_profiles, "_bloq_sitios": left_sites}, replace=True)
         new = [x for x in ctx.job.created if x not in before and x.startswith("account:")]
-        msg = [f"{len(new)} cuentas nuevas" if new else "Nada nuevo"]
+        msg = [f"{len(new)} new accounts" if new else "Nothing new"]
         if left_profiles:
-            msg.append(f"siguen limitando: {', '.join(left_profiles)}")
+            msg.append(f"still rate-limiting: {', '.join(left_profiles)}")
         if left_sites:
-            msg.append(f"{len(left_sites)} sitios con protección anti-bots: revísalos a mano en el panel")
+            msg.append(f"{len(left_sites)} sites with anti-bot protection: check them by hand in the panel")
         ctx.message = " · ".join(msg)
 
 
 # ---------------------------------------------------------------------------
-# Variantes del usuario (búsqueda a fondo, a petición)
+# Username variants (deep search, on request)
 # ---------------------------------------------------------------------------
 
 STRIP_PREFIXES = ("private", "priv", "official", "oficial", "real", "its", "iam", "the", "soy", "not")
@@ -1309,14 +1309,14 @@ def _strip_once(c: str, digits: bool = True) -> set[str]:
     return {x.strip("._-") for x in out if len(x.strip("._-")) >= 3}
 
 
-# ---- familias de alias: el mismo apodo escrito de distintas formas (xxlunaxx, luunna, lun4_…)
+# ---- alias families: the same nickname written in different ways (xxlunaxx, luunna, lun4_…)
 
 LEET = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}
 TO_LEET = {v: k for k, v in LEET.items() if k.isdigit()}
 
 
 def alias_key(u: str) -> str:
-    """Esqueleto del alias: sin «priv.», separadores, números de adorno, números en lugar de letras ni letras repetidas."""
+    """Alias skeleton: no «priv.», separators, decorative digits, digits in place of letters, or repeated letters."""
     s = u.lower().strip().lstrip("@")
     for _ in range(2):
         st = _strip_once(s, digits=False)
@@ -1373,7 +1373,7 @@ def alias_families(names: list[str]) -> list[list[str]]:
 
 
 def family_variants(members: list[str]) -> list[str]:
-    """Combina lo que se repite en la familia: raíz + los prefijos/sufijos vistos + su forma de escribir (0 por o, letras dobles)."""
+    """Combines what repeats in the family: root + the prefixes/suffixes seen + its spelling style (0 for o, doubled letters)."""
     root = alias_root(members)
     if len(root) < 3:
         return []
@@ -1396,7 +1396,7 @@ def family_variants(members: list[str]) -> list[str]:
 
 
 def _mutations(u: str) -> list[str]:
-    """Cambios de una letra típicos de los alias: quitar o duplicar letras y números en lugar de letras."""
+    """Single-letter changes typical of aliases: dropping or doubling letters and digits in place of letters."""
     out = [re.sub(r"(.)\1+", r"\1", u), "".join(LEET.get(c, c) if c.isdigit() else c for c in u)]
     for i, c in enumerate(u):
         if c in TO_LEET:
@@ -1410,23 +1410,23 @@ def _mutations(u: str) -> list[str]:
 
 
 def _name_tokens(s: str | None) -> list[str]:
-    """Palabras de un nombre visible, sin letras decorativas (𝔉𝔯𝔞𝔫𝔫𝔶 → frany), tildes ni letras repetidas."""
+    """Words of a display name, without decorative letters (𝔉𝔯𝔞𝔫𝔫𝔶 → frany), accents, or repeated letters."""
     s = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", s or "")).lower()
     s = "".join(c if c.isalpha() else " " for c in s if not unicodedata.combining(c))
     return [re.sub(r"(.)\1+", r"\1", t) for t in s.split()]
 
 
 def known_names(entities: list[dict]) -> dict[str, str]:
-    """Palabras de los nombres ya reunidos en el caso (personas y nombres de sus cuentas) → nombre original."""
+    """Words from the names already gathered in the case (people and their accounts' names) → original name."""
     out: dict[str, str] = {}
     for e in entities:
         a = e.get("attrs") or {}
-        if a.get("_verdict") == "descartada":
+        if a.get("_verdict") == "discarded":
             continue
         if e["type"] == "person" or (e["type"] == "username" and not re.match(r"^[\w.\-]+$", e["value"])):
-            names = [e["value"]]  # un «usuario» con espacios o símbolos es en realidad un nombre visible
+            names = [e["value"]]  # a "username" with spaces or symbols is actually a display name
         elif e["type"] == "account":
-            names = [a.get(k) for k in ("Nombre", "Nombre visible", "Nombre real")]
+            names = [a.get(k) for k in ("Name", "Display name", "Real name")]
         else:
             names = []
         for n in names:
@@ -1438,7 +1438,7 @@ def known_names(entities: list[dict]) -> dict[str, str]:
 
 
 def name_match(name: str | None, known: dict[str, str], ignore: str) -> str | None:
-    """Nombre del caso con el que coincide el nombre visible; no cuenta lo que sólo repite el propio alias."""
+    """Case name that the display name matches; a mere echo of the alias itself doesn't count."""
     for t in _name_tokens(name):
         if len(t) < 4 or t in ignore:
             continue
@@ -1449,7 +1449,7 @@ def name_match(name: str | None, known: dict[str, str], ignore: str) -> str | No
 
 
 def username_variants(u: str, limit: int = 36, family: list[str] | None = None, skip: set[str] | None = None) -> list[str]:
-    """Formas en que la misma persona pudo escribir su usuario en otra red (o antes de cambiarlo)."""
+    """Ways the same person might have written their username on another network (or before changing it)."""
     u = u.lower().strip().lstrip("@")
     cores = [u]
     for _ in range(2):
@@ -1478,11 +1478,11 @@ def username_variants(u: str, limit: int = 36, family: list[str] | None = None, 
 @register
 class UsernameVariants(Module):
     name = "username_variants"
-    title = "Variantes del usuario"
-    description = ("Prueba formas parecidas del usuario (sin «priv.», con guion bajo, con puntos, letras dobles, 0 por o…) "
-                   "en Instagram, TikTok, X, Telegram, Twitch y YouTube. Si en el caso hay otros alias de la misma familia, "
-                   "combina lo que tienen en común. No llena el grafo: deja la lista en el panel para que añadas sólo las que "
-                   "te interesen.")
+    title = "Username variants"
+    description = ("Tries similar forms of the username (without “priv.”, with underscores, with dots, doubled letters, 0 for o…) "
+                   "on Instagram, TikTok, X, Telegram, Twitch and YouTube. If the case has other aliases from the same family, "
+                   "it combines what they have in common. It doesn't fill the graph: it leaves the list in the panel so you add "
+                   "only the ones you want.")
     inputs = ("username",)
     sources = tuple(VARIANT_CHECKS)
     timeout = 240
@@ -1496,7 +1496,7 @@ class UsernameVariants(Module):
         root = alias_root(family) if family else alias_key(ctx.value)
         variants = username_variants(ctx.value, 48, family, in_case)
         if not variants:
-            raise Skip("No se me ocurren variantes para este usuario")
+            raise Skip("No variants come to mind for this username")
         sems = {p: asyncio.Semaphore(3) for p in VARIANT_CHECKS}
         found: dict[str, list] = {}
         blocked: set[str] = set()
@@ -1513,11 +1513,11 @@ class UsernameVariants(Module):
             if not isinstance(res, dict):
                 return
             a = res.get("attrs") or {}
-            name = a.get("Nombre") or a.get("Nombre visible") or res.get("name")
+            name = a.get("Name") or a.get("Display name") or res.get("name")
             found.setdefault(v, []).append({
                 "platform": platform, "url": res["url"], "user": res.get("user") or v, "name": name,
-                "followers": a.get("Seguidores") or a.get("Suscriptores"),
-                "private": a.get("Privada"), "avatar": a.get("_avatar"),
+                "followers": a.get("Followers") or a.get("Subscribers"),
+                "private": a.get("Private"), "avatar": a.get("_avatar"),
                 "match": name_match(name, known, f"{alias_key(v)}|{root}"),
             })
 
@@ -1531,11 +1531,11 @@ class UsernameVariants(Module):
             "_variantes_bloqueadas": sorted(blocked) or None,
         }, replace=True)
         ctx.enriched = bool(hits)
-        ctx.message = (f"{len(hits)} de {len(variants)} variantes existen en alguna red" if hits
-                       else f"Ninguna de las {len(variants)} variantes existe en las redes probadas")
+        ctx.message = (f"{len(hits)} of {len(variants)} variants exist on some network" if hits
+                       else f"None of the {len(variants)} variants exist on the networks tried")
         if likely:
-            ctx.message += f" · {len(likely)} con un nombre que ya está en el caso"
+            ctx.message += f" · {len(likely)} with a name already in the case"
         if family:
-            ctx.message += f" · familia «{root}» ({len(family)} alias)"
+            ctx.message += f" · family “{root}” ({len(family)} aliases)"
         if blocked:
-            ctx.message += f" · limitado: {', '.join(sorted(blocked))}"
+            ctx.message += f" · rate-limited: {', '.join(sorted(blocked))}"

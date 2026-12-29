@@ -8,7 +8,7 @@ import httpx
 
 USER_AGENT = "OsintHunter/2.0 (GEOINT local research tool)"
 
-# Mapeo amigable de pistas visuales (ES/EN) a filtros Overpass OSM
+# Friendly mapping of visual clues (ES/EN) to Overpass OSM filters
 OSM_CLUE_MAP: dict[str, str] = {
     "farmacia": '["amenity"="pharmacy"]',
     "pharmacy": '["amenity"="pharmacy"]',
@@ -57,48 +57,48 @@ OSM_CLUE_MAP: dict[str, str] = {
 }
 
 WMO_CODES_ES: dict[int, str] = {
-    0: "Despejado (cielo limpio)",
-    1: "Mayormente despejado",
-    2: "Parcialmente nublado",
-    3: "Nublado / cubierto",
-    45: "Niebla",
-    48: "Niebla con escarcha",
-    51: "Llovizna ligera",
-    53: "Llovizna moderada",
-    55: "Llovizna densa",
-    61: "Lluvia débil",
-    63: "Lluvia moderada",
-    65: "Lluvia fuerte",
-    71: "Nieve débil",
-    73: "Nieve moderada",
-    75: "Nieve intensa",
-    80: "Chubascos ligeros",
-    81: "Chubascos moderados",
-    82: "Chubascos violentos",
-    95: "Tormenta eléctrica",
-    96: "Tormenta con granizo leve",
-    99: "Tormenta con granizo fuerte",
+    0: "Clear (clean sky)",
+    1: "Mostly clear",
+    2: "Partly cloudy",
+    3: "Cloudy / overcast",
+    45: "Fog",
+    48: "Rime fog",
+    51: "Light drizzle",
+    53: "Moderate drizzle",
+    55: "Dense drizzle",
+    61: "Light rain",
+    63: "Moderate rain",
+    65: "Heavy rain",
+    71: "Light snow",
+    73: "Moderate snow",
+    75: "Heavy snow",
+    80: "Light showers",
+    81: "Moderate showers",
+    82: "Violent showers",
+    95: "Thunderstorm",
+    96: "Thunderstorm with light hail",
+    99: "Thunderstorm with heavy hail",
 }
 
 
-# ------------------------------------------------------------------ Cronolocalización Solar (NOAA)
+# ------------------------------------------------------------------ Solar chronolocation (NOAA)
 
 
 def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple[float, float]:
-    """Calcula (azimut_deg, elevacion_deg) solar con ecuaciones NOAA. Azimut: 0=N, 90=E, 180=S, 270=O."""
+    """Compute the solar (azimut_deg, elevacion_deg) with NOAA equations. Azimuth: 0=N, 90=E, 180=S, 270=W."""
     if dt_utc.tzinfo is not None:
         dt_utc = dt_utc.astimezone(dt.UTC).replace(tzinfo=None)
 
-    # Día Juliano
+    # Julian day
     a = (14 - dt_utc.month) // 12
     y = dt_utc.year + 4800 - a
     m = dt_utc.month + 12 * a - 3
     jdn = dt_utc.day + (153 * m + 2) // 5 + 365 * y + y // 4 - y // 100 + y // 400 - 32045
     frac = (dt_utc.hour - 12) / 24.0 + dt_utc.minute / 1440.0 + dt_utc.second / 86400.0
     jd = jdn + frac
-    t = (jd - 2451545.0) / 36525.0  # siglos julianos desde J2000
+    t = (jd - 2451545.0) / 36525.0  # Julian centuries since J2000
 
-    # Longitud media geométrica y anomalía media (grados)
+    # Mean geometric longitude and mean anomaly (degrees)
     l0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360.0
     m_anom = 357.52911 + t * (35999.05029 - 0.0001537 * t)
     m_rad = math.radians(m_anom)
@@ -143,7 +143,7 @@ def solar_position(lat_deg: float, lon_deg: float, dt_utc: dt.datetime) -> tuple
     zen_rad = math.acos(cos_zen)
     elev_deg = 90.0 - math.degrees(zen_rad)
 
-    # Azimut
+    # Azimuth
     denom = math.cos(lat_rad) * math.sin(zen_rad)
     if abs(denom) < 1e-9:
         az_deg = 180.0 if lat_deg >= 0 else 0.0
@@ -169,7 +169,7 @@ def chronolocate_solar(
     shadow_azimuth: float | None = None,
     shadow_ratio: float | None = None,
 ) -> dict[str, Any]:
-    """Calcula curva solar del día y, si se da dirección o proporción de sombra, estima la hora exacta."""
+    """Compute the sun curve for the day and, when a shadow direction or ratio is given, estimate the exact hour."""
     base_date = dt.date.fromisoformat(date_str)
     hourly = []
     for hour in range(5, 22):
@@ -189,7 +189,7 @@ def chronolocate_solar(
 
     matches = []
     if shadow_azimuth is not None or shadow_ratio is not None:
-        # Barrido cada 5 minutos
+        # Sweep every 5 minutes
         for mins in range(5 * 60, 22 * 60, 5):
             h, m = divmod(mins, 60)
             local_dt = dt.datetime(base_date.year, base_date.month, base_date.day, h, m)
@@ -234,7 +234,7 @@ def chronolocate_year_dates(
     shadow_ratio: float | None = None,
     year: int = 2026,
 ) -> dict[str, Any]:
-    """Dada la hora y una sombra medida, busca qué fechas del año coinciden con ese ángulo/largo de sombra."""
+    """Given an hour and a measured shadow, find which dates of the year match that shadow angle/length."""
     hh, mm = (int(x) for x in local_time_hhmm.split(":")[:2])
     start = dt.date(year, 1, 1)
     hits = []
@@ -263,7 +263,7 @@ def chronolocate_year_dates(
     return {"lat": lat, "lon": lon, "local_time": local_time_hhmm, "best_dates": hits[:10]}
 
 
-# ------------------------------------------------------------------ Clima Histórico (Open-Meteo, $0)
+# ------------------------------------------------------------------ Historical weather (Open-Meteo, $0)
 
 
 async def historical_weather(lat: float, lon: float, date_str: str) -> dict[str, Any]:
@@ -286,11 +286,11 @@ async def historical_weather(lat: float, lon: float, date_str: str) -> dict[str,
     async with httpx.AsyncClient(timeout=12.0, headers={"User-Agent": USER_AGENT}) as client:
         r = await client.get(url, params=params)
         if r.status_code != 200:
-            return {"error": f"Open-Meteo respondió {r.status_code}"}
+            return {"error": f"Open-Meteo responded with {r.status_code}"}
         j = r.json()
     daily = j.get("daily") or {}
     if not daily.get("time"):
-        return {"error": "Sin datos climáticos para esa fecha/coordenada"}
+        return {"error": "No weather data for that date/coordinate"}
     wcode = int((daily.get("weather_code") or [0])[0] or 0)
     return {
         "date": date_str,
@@ -298,7 +298,7 @@ async def historical_weather(lat: float, lon: float, date_str: str) -> dict[str,
         "lon": lon,
         "timezone": j.get("timezone", ""),
         "weather_code": wcode,
-        "condition": WMO_CODES_ES.get(wcode, f"Código WMO {wcode}"),
+        "condition": WMO_CODES_ES.get(wcode, f"WMO code {wcode}"),
         "temp_min_c": (daily.get("temperature_2m_min") or [None])[0],
         "temp_max_c": (daily.get("temperature_2m_max") or [None])[0],
         "precipitation_mm": (daily.get("precipitation_sum") or [None])[0],
@@ -308,7 +308,7 @@ async def historical_weather(lat: float, lon: float, date_str: str) -> dict[str,
     }
 
 
-# ------------------------------------------------------------------ Triangulación visual OSM (Overpass, $0)
+# ------------------------------------------------------------------ OSM visual triangulation (Overpass, $0)
 
 
 def _clue_to_osm_filter(clue: str) -> str | None:
@@ -320,7 +320,7 @@ def _clue_to_osm_filter(clue: str) -> str | None:
         return f'["{k.strip()}"="{v.strip()}"]'
     if c.startswith("[") and c.endswith("]"):
         return c
-    # Normalizar tildes básicas
+    # Normalize basic accents
     norm = c.translate(str.maketrans("áéíóúñ", "aeioun"))
     return OSM_CLUE_MAP.get(norm)
 
@@ -353,7 +353,7 @@ async def osm_visual_triangulate(
     search_radius_km: float = 8.0,
     max_dist_m: int = 200,
 ) -> dict[str, Any]:
-    """Busca en OpenStreetMap (Overpass) puntos donde coexisten 2–4 pistas visuales dentro de max_dist_m."""
+    """Search OpenStreetMap (Overpass) for points where 2–4 visual clues coexist within max_dist_m."""
     filters = []
     resolved = []
     for raw in clues:
@@ -363,24 +363,24 @@ async def osm_visual_triangulate(
             resolved.append({"clue": raw, "osm": f})
     if len(filters) < 2:
         return {
-            "error": "Indica al menos 2 pistas válidas (ej: farmacia, metro, parque, iglesia, hospital, banco, colegio, o tag OSM key=value).",
+            "error": "Give at least 2 valid clues (e.g. pharmacy, metro, park, church, hospital, bank, school, or an OSM key=value tag).",
             "supported_clues": sorted(set(OSM_CLUE_MAP.keys())),
         }
 
     area_label = place
     if lat is None or lon is None:
         if not place.strip():
-            return {"error": "Indica una ciudad/zona o coordenadas lat/lon."}
+            return {"error": "Give a city/area or lat/lon coordinates."}
         geo = await geocode_area(place.strip())
         if not geo:
-            return {"error": f"No se pudo geocodificar «{place}»."}
+            return {"error": f"Could not geocode «{place}»."}
         lat, lon = geo["lat"], geo["lon"]
         area_label = geo["display_name"]
 
     radius_m = int(max(500, min(35000, search_radius_km * 1000)))
     dist_m = int(max(20, min(2000, max_dist_m)))
 
-    # Construir Overpass QL encadenando intersecciones (around:dist_m)
+    # Build the Overpass QL chaining intersections (around:dist_m)
     lines = ["[out:json][timeout:25];"]
     lines.append(f'nwr{filters[0]}(around:{radius_m},{lat:.5f},{lon:.5f})->.c0;')
     prev = ".c0"
@@ -409,7 +409,7 @@ async def osm_visual_triangulate(
                 last_err = str(exc)
 
     if data is None:
-        return {"error": f"Overpass API no respondió ({last_err}). Reintenta en unos segundos.", "query": ql}
+        return {"error": f"The Overpass API did not respond ({last_err}). Try again in a few seconds.", "query": ql}
 
     candidates = []
     seen = set()
@@ -423,7 +423,7 @@ async def osm_visual_triangulate(
             continue
         seen.add(key)
         tags = el.get("tags") or {}
-        name = tags.get("name") or tags.get("brand") or tags.get("amenity") or tags.get("leisure") or "Punto candidato"
+        name = tags.get("name") or tags.get("brand") or tags.get("amenity") or tags.get("leisure") or "Candidate point"
         addr = " ".join(x for x in (tags.get("addr:street"), tags.get("addr:housenumber"), tags.get("addr:city")) if x)
         candidates.append({
             "name": name,

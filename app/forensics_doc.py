@@ -16,7 +16,7 @@ PATH_RE = re.compile(r"(?:[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\x00-\x
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
 NUM_RE = re.compile(r"\b\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?\b")
 
-# Palabras función ES + EN para Burrows' Delta
+# ES + EN function words for Burrows' Delta
 FUNCTION_WORDS = [
     "de", "la", "que", "el", "en", "y", "a", "los", "se", "del", "las", "un", "por", "con", "no",
     "una", "su", "para", "es", "al", "lo", "como", "mas", "pero", "sus", "le", "ya", "o", "este",
@@ -72,7 +72,7 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
     prev_count = len(re.findall(rb"/Prev\s+\d+", data))
     revisions = max(eof_count, prev_count + 1)
     if revisions > 1:
-        alerts.append(f"PDF con {revisions} revisiones incrementales (fue guardado/editado después de su creación original)")
+        alerts.append(f"PDF with {revisions} incremental revisions (it was saved/edited after its original creation)")
 
     # XMP raw metadata
     m_xmp = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", data, re.DOTALL)
@@ -89,13 +89,13 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
         if info.get(k):
             meta[k.lstrip("/")] = str(info.get(k))
 
-    # Discrepancias Creator vs Producer o CreateDate vs ModDate
+    # Discrepancies between Creator and Producer, or CreateDate and ModDate
     if meta.get("CreationDate") and meta.get("ModDate") and meta["CreationDate"] != meta["ModDate"]:
-        alerts.append(f"Fecha de modificación ({meta['ModDate']}) distinta a la de creación ({meta['CreationDate']})")
+        alerts.append(f"Modification date ({meta['ModDate']}) differs from creation date ({meta['CreationDate']})")
     if xmp.get("CreatorTool") and meta.get("Creator") and xmp["CreatorTool"] not in meta["Creator"]:
-        alerts.append(f"Discrepancia XMP vs Info: CreatorTool='{xmp['CreatorTool']}' vs Creator='{meta['Creator']}'")
+        alerts.append(f"XMP vs Info discrepancy: CreatorTool='{xmp['CreatorTool']}' vs Creator='{meta['Creator']}'")
 
-    # Detector de tachados falsos (rectángulos negros sobre texto aún extraíble)
+    # Fake redaction detector (black rectangles over text that is still extractable)
     fake_redactions: list[dict[str, Any]] = []
     dark_rect_re = re.compile(
         rb"(?:(?:0(?:\.0+)?\s+){1,3}(?:g|rg|k|scn|sc)\s+)?(?:-?\d+(?:\.\d+)?\s+){4}re\s+(?:f\*?|B\*?)",
@@ -104,7 +104,7 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
     for idx, page in enumerate(reader.pages[:60], start=1):
         txt = (page.extract_text() or "").strip()
         suspicious_boxes = 0
-        # 1) Anotaciones /Square o /Redact
+        # 1) /Square or /Redact annotations
         annots = page.get("/Annots")
         if annots:
             try:
@@ -115,13 +115,13 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
                         suspicious_boxes += 1
             except Exception:
                 pass
-        # 2) Rectángulos oscuros dibujados en el content stream
+        # 2) Dark rectangles drawn in the content stream
         try:
             content = page.get_contents()
             raw_stream = content.get_data() if content is not None else b""
             if isinstance(raw_stream, list):
                 raw_stream = b"".join(x.get_data() for x in raw_stream if hasattr(x, "get_data"))
-            # Buscar explícitamente color negro/muy oscuro seguido de rectángulos rellenos
+            # Explicitly look for black/very dark colour followed by filled rectangles
             if re.search(rb"(?:0(?:\.0+)?\s+g|0(?:\.0+)?\s+0(?:\.0+)?\s+0(?:\.0+)?\s+rg)", raw_stream):
                 boxes = dark_rect_re.findall(raw_stream)
                 if boxes:
@@ -137,14 +137,14 @@ def _inspect_pdf(data: bytes) -> dict[str, Any]:
             })
 
     if fake_redactions:
-        alerts.append(f"Posible tachado falso detectado en {len(fake_redactions)} página(s): existen rectángulos/anotaciones sobre texto aún extraíble")
+        alerts.append(f"Possible fake redaction detected on {len(fake_redactions)} page(s): rectangles/annotations sit over text that is still extractable")
 
-    # Rutas locales y correos filtrados en el binario
+    # Local paths and emails leaked into the binary
     raw_txt = data.decode("latin1", "ignore")
     leaked_paths = sorted(set(PATH_RE.findall(raw_txt)))[:15]
     leaked_emails = sorted(set(EMAIL_RE.findall(raw_txt)))[:15]
     if leaked_paths:
-        alerts.append(f"Rutas locales del equipo filtradas en el archivo ({len(leaked_paths)})")
+        alerts.append(f"Local machine paths leaked into the file ({len(leaked_paths)})")
 
     return {
         "kind": "pdf",
@@ -195,7 +195,7 @@ def _inspect_office_zip(data: bytes, ext: str) -> dict[str, Any]:
                 if not em.endswith((".openxmlformats.org", "w3.org", "schemas.microsoft.com")):
                     leaked_emails.add(em)
 
-            # Control de cambios en Word (texto borrado que sigue dentro del archivo)
+            # Tracked changes in Word (deleted text that is still inside the file)
             if n == "word/document.xml":
                 try:
                     root = ET.fromstring(raw.encode("utf-8"))
@@ -205,12 +205,12 @@ def _inspect_office_zip(data: bytes, ext: str) -> dict[str, Any]:
                             author = next((v for k, v in elem.attrib.items() if k.endswith("author")), "")
                             txt = "".join(t.text or "" for t in elem.iter() if t.tag.split("}")[-1] == "delText")
                             if txt.strip():
-                                deleted_text.append(f"[{author or 'autor'}] {txt.strip()[:250]}")
+                                deleted_text.append(f"[{author or 'author'}] {txt.strip()[:250]}")
                         elif tag == "ins":
                             author = next((v for k, v in elem.attrib.items() if k.endswith("author")), "")
                             txt = "".join(t.text or "" for t in elem.iter() if t.tag.split("}")[-1] == "t")
                             if txt.strip():
-                                inserted_text.append(f"[{author or 'autor'}] {txt.strip()[:250]}")
+                                inserted_text.append(f"[{author or 'author'}] {txt.strip()[:250]}")
                 except Exception:
                     pass
 
@@ -222,18 +222,18 @@ def _inspect_office_zip(data: bytes, ext: str) -> dict[str, Any]:
                             author = next((v for k, v in elem.attrib.items() if k.endswith("author")), "")
                             txt = "".join(t.text or "" for t in elem.iter() if t.tag.split("}")[-1] == "t")
                             if txt.strip():
-                                comments.append(f"[{author or 'autor'}] {txt.strip()[:250]}")
+                                comments.append(f"[{author or 'author'}] {txt.strip()[:250]}")
                 except Exception:
                     pass
 
     if deleted_text:
-        alerts.append(f"Se recuperaron {len(deleted_text)} fragmento(s) de texto BORRADO en el historial de cambios (Tracked Changes)")
+        alerts.append(f"Recovered {len(deleted_text)} fragment(s) of DELETED text from the Tracked Changes history")
     if comments:
-        alerts.append(f"El documento contiene {len(comments)} comentario(s) interno(s)")
+        alerts.append(f"The document contains {len(comments)} internal comment(s)")
     if leaked_paths:
-        alerts.append(f"Rutas locales o de red filtradas en el XML interno ({len(leaked_paths)})")
+        alerts.append(f"Local or network paths leaked into the internal XML ({len(leaked_paths)})")
     if meta.get("creator") and meta.get("lastModifiedBy") and meta["creator"] != meta["lastModifiedBy"]:
-        alerts.append(f"Autor original ({meta['creator']}) distinto de quien lo modificó al final ({meta['lastModifiedBy']})")
+        alerts.append(f"Original author ({meta['creator']}) differs from whoever last modified it ({meta['lastModifiedBy']})")
 
     return {
         "kind": ext.lstrip("."),
@@ -258,7 +258,7 @@ def inspect_document_forensics(filename: str, data: bytes) -> dict[str, Any]:
     return {
         **base,
         "kind": "text",
-        "metadata": {"Líneas": len(txt.splitlines()), "Caracteres": len(txt)},
+        "metadata": {"Lines": len(txt.splitlines()), "Characters": len(txt)},
         "leaked_paths": sorted(set(PATH_RE.findall(txt)))[:15],
         "leaked_emails": sorted(set(EMAIL_RE.findall(txt)))[:15],
         "alerts": [],
@@ -294,7 +294,7 @@ def diff_documents(name_a: str, data_a: bytes, name_b: str, data_b: bytes) -> di
     }
 
 
-# ------------------------------------------------------------------ Estilometría (Burrows' Delta + N-gramas)
+# ------------------------------------------------------------------ Stylometry (Burrows' Delta + N-grams)
 
 
 def _strip_accents(s: str) -> str:
@@ -311,7 +311,7 @@ def _stylo_profile(text: str) -> dict[str, Any]:
     fw_counts = Counter(w for w in words_norm if w in FUNCTION_WORDS)
     fw_vec = [fw_counts[w] * 1000.0 / n_words for w in FUNCTION_WORDS]
 
-    # N-gramas de caracteres (3-gramas) normalizados
+    # Normalized character n-grams (3-grams)
     clean_c = re.sub(r"\s+", " ", raw.lower()).strip()
     ngrams = Counter(clean_c[i : i + 3] for i in range(max(0, len(clean_c) - 2)))
 
@@ -359,16 +359,16 @@ def stylometry_analyze(unknown_text: str, candidates: list[dict[str, str]]) -> d
     u_prof = _stylo_profile(unknown_text)
     c_profs = []
     for c in candidates:
-        name = (c.get("name") or "Candidato").strip()
+        name = (c.get("name") or "Candidate").strip()
         txt = c.get("text") or ""
         if len(txt.strip()) < 15:
             continue
         c_profs.append((name, _stylo_profile(txt)))
 
     if not c_profs:
-        return {"error": "Se necesita al menos un texto candidato con más de 15 caracteres."}
+        return {"error": "At least one candidate text longer than 15 characters is required."}
 
-    # Matriz de frecuencias de palabras función para Burrows' Delta
+    # Function-word frequency matrix for Burrows' Delta
     all_vecs = [u_prof["_fw_vec"]] + [p["_fw_vec"] for _, p in c_profs]
     dim = len(FUNCTION_WORDS)
     means = [sum(v[i] for v in all_vecs) / len(all_vecs) for i in range(dim)]
@@ -385,12 +385,12 @@ def stylometry_analyze(unknown_text: str, candidates: list[dict[str, str]]) -> d
     ranking = []
     for name, prof in c_profs:
         zc = _zvec(prof["_fw_vec"])
-        # Sólo palabras que aparecieron al menos en uno de los textos
+        # Only words that appeared in at least one of the texts
         active = [i for i in range(dim) if u_prof["_fw_vec"][i] > 0 or prof["_fw_vec"][i] > 0]
         delta = sum(abs(zu[i] - zc[i]) for i in active) / max(1, len(active))
         ngram_sim = _cosine_counter(u_prof["_ngrams"], prof["_ngrams"])
 
-        # Similitud de hábitos (tildes, puntuación, longitud de palabras/frases)
+        # Similarity of habits (accents, punctuation, word/sentence length)
         habit_diff = (
             abs(u_prof["avg_word_len"] - prof["avg_word_len"]) * 0.12
             + abs(u_prof["accent_rate_pct"] - prof["accent_rate_pct"]) * 0.06
@@ -403,14 +403,14 @@ def stylometry_analyze(unknown_text: str, candidates: list[dict[str, str]]) -> d
 
         clues = []
         if ngram_sim > 0.72:
-            clues.append(f"Alta coincidencia de 3-gramas de caracteres ({round(ngram_sim*100)}%)")
+            clues.append(f"High character 3-gram match ({round(ngram_sim*100)}%)")
         if delta < 0.9:
-            clues.append(f"Burrows' Delta muy bajo ({delta:.2f} — uso muy parecido de palabras función)")
+            clues.append(f"Very low Burrows' Delta ({delta:.2f} — very similar function-word usage)")
         if abs(u_prof["accent_rate_pct"] - prof["accent_rate_pct"]) < 1.2:
-            clues.append(f"Uso similar de tildes ({prof['accent_rate_pct']}% vs {u_prof['accent_rate_pct']}%)")
+            clues.append(f"Similar accent usage ({prof['accent_rate_pct']}% vs {u_prof['accent_rate_pct']}%)")
         shared_emojis = set(u_prof["top_emojis"]) & set(prof["top_emojis"])
         if shared_emojis:
-            clues.append(f"Comparte emojis frecuentes: {' '.join(shared_emojis)}")
+            clues.append(f"Shares frequent emojis: {' '.join(shared_emojis)}")
 
         ranking.append({
             "name": name,
@@ -425,7 +425,7 @@ def stylometry_analyze(unknown_text: str, candidates: list[dict[str, str]]) -> d
     return {
         "unknown_profile": {k: v for k, v in u_prof.items() if not k.startswith("_")},
         "ranking": ranking,
-        "warning": "La estilometría es más fiable con textos de al menos 150–300 palabras por candidato."
+        "warning": "Stylometry is more reliable with texts of at least 150–300 words per candidate."
         if u_prof["word_count"] < 120
         else "",
     }

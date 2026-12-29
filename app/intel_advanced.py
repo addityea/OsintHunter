@@ -14,7 +14,7 @@ import networkx as nx
 
 from .db import db
 
-# ------------------------------------------------------------------ Matriz ACH (CIA / Heuer)
+# ------------------------------------------------------------------ ACH matrix (CIA / Heuer)
 
 RATING_WEIGHTS = {
     "++": (2, 0),   # (support, inconsistency)
@@ -48,15 +48,15 @@ def evaluate_ach(data: dict[str, Any]) -> dict[str, Any]:
         hyp_scores.append({
             "id": hid,
             "title": h.get("title", hid),
-            "inconsistency_score": round(-incons, 2),  # 0 es lo mejor; más negativo = más contradicciones
+            "inconsistency_score": round(-incons, 2),  # 0 is best; more negative = more contradictions
             "support_score": round(supp, 2),
             "contradictions": contradictions,
         })
 
-    # En ACH (Heuer), gana la hipótesis con MENOS inconsistencias (inconsistency_score más cercano a 0)
+    # In ACH (Heuer), the hypothesis with the FEWEST inconsistencies wins (inconsistency_score closest to 0)
     hyp_scores.sort(key=lambda x: (-x["inconsistency_score"], -x["support_score"]))
 
-    # Diagnosticidad por evidencia: cuánto diferencia entre hipótesis
+    # Diagnosticity per piece of evidence: how much it separates the hypotheses
     diag_rows = []
     num_map = {"++": 2, "+": 1, "0": 0, "-": -1, "--": -2}
     for ev in evs:
@@ -87,11 +87,11 @@ def evaluate_ach(data: dict[str, Any]) -> dict[str, Any]:
 def seed_ach_from_case(case_id: int) -> dict[str, Any]:
     g = db.graph(case_id)
     roots = [e["label"] for e in g["entities"] if e.get("root")][:2]
-    subj = ", ".join(roots) or "el objetivo"
+    subj = ", ".join(roots) or "the target"
     hyps = [
-        {"id": "H1", "title": f"Las cuentas/indicios corresponden a la misma persona ({subj})"},
-        {"id": "H2", "title": "Coincidencia de homónimo o persona distinta"},
-        {"id": "H3", "title": "Cuenta suplantada / sockpuppet / datos fabricados"},
+        {"id": "H1", "title": f"The accounts/clues belong to the same person ({subj})"},
+        {"id": "H2", "title": "Namesake coincidence or a different person"},
+        {"id": "H3", "title": "Impersonated account / sockpuppet / fabricated data"},
     ]
     evs = []
     idx = 1
@@ -99,11 +99,11 @@ def seed_ach_from_case(case_id: int) -> dict[str, Any]:
         if idx > 12:
             break
         at = e.get("attrs") or {}
-        if e["type"] == "account" and (at.get("Señales") or at.get("Confianza") is not None):
-            sig = "; ".join((at.get("Señales") or [])[:2])
+        if e["type"] == "account" and (at.get("Signals") or at.get("Confidence") is not None):
+            sig = "; ".join((at.get("Signals") or [])[:2])
             evs.append({
                 "id": f"E{idx}",
-                "text": f"{e['label']} (Confianza {at.get('Confianza', '?')}%): {sig or at.get('Verificación', '')}",
+                "text": f"{e['label']} (Confidence {at.get('Confidence', '?')}%): {sig or at.get('Verificación', '')}",
                 "credibility": 2,
             })
             idx += 1
@@ -112,20 +112,20 @@ def seed_ach_from_case(case_id: int) -> dict[str, Any]:
             idx += 1
     if not evs:
         evs = [
-            {"id": "E1", "text": "Coincidencia de alias o correo entre plataformas", "credibility": 2},
-            {"id": "E2", "text": "Foto de perfil o metadatos coincidentes", "credibility": 3},
+            {"id": "E1", "text": "Matching alias or email across platforms", "credibility": 2},
+            {"id": "E2", "text": "Matching profile photo or metadata", "credibility": 3},
         ]
     return {"hypotheses": hyps, "evidences": evs, "ratings": {}}
 
 
-# ------------------------------------------------------------------ FININT / Analizador de Flujos CSV
+# ------------------------------------------------------------------ FININT / CSV flow analyzer
 
 
 def _parse_amount(v: str) -> float:
     s = re.sub(r"[^\d.,\-]", "", str(v or "").strip())
     if not s:
         return 0.0
-    # Heurística formato latino (1.250.000,50) vs anglosajón (1,250,000.50)
+    # Latin format heuristic (1.250.000,50) vs Anglo-Saxon (1,250,000.50)
     if "." in s and "," in s:
         if s.rfind(",") > s.rfind("."):
             s = s.replace(".", "").replace(",", ".")
@@ -154,7 +154,7 @@ def analyze_financial_csv(
     reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")), delimiter=delim)
     fields = [f.strip() for f in (reader.fieldnames or []) if f]
     if len(fields) < 2:
-        return {"error": "CSV inválido: se necesitan al menos columnas de origen, destino (y monto opcional)."}
+        return {"error": "Invalid CSV: at least source and destination columns are needed (amount optional)."}
 
     def _pick(cands: tuple[str, ...], fallback_idx: int | None = None) -> str | None:
         low = {f.lower(): f for f in fields}
@@ -198,9 +198,9 @@ def analyze_financial_csv(
             G.add_edge(src, dst, weight=amt, count=1)
 
     if not txns:
-        return {"error": "No se encontraron filas válidas de transferencias en el CSV."}
+        return {"error": "No valid transfer rows found in the CSV."}
 
-    # 1) Detección de ciclos / triangulaciones (A -> B -> C -> A)
+    # 1) Cycle / triangulation detection (A -> B -> C -> A)
     cycles = []
     try:
         for idx, cyc in enumerate(nx.simple_cycles(G, length_bound=6)):
@@ -218,7 +218,7 @@ def analyze_financial_csv(
         pass
     cycles.sort(key=lambda x: -x["min_flow"])
 
-    # 2) Detección de fraccionamiento / smurfing
+    # 2) Splitting / smurfing detection
     smurfing = []
     low_band = smurf_threshold * 0.60
     for (s, d), amts in pair_txns.items():
@@ -236,15 +236,15 @@ def analyze_financial_csv(
         just_below = [a for a in amts if low_band <= a < smurf_threshold]
         if len(just_below) >= 4 and sum(just_below) > smurf_threshold * 2:
             smurfing.append({
-                "type": "Concentración entrante fraccionada",
-                "from": f"Múltiples ({len(list(G.predecessors(d)))} emisores)",
+                "type": "Fractionalized incoming concentration",
+                "from": f"Multiple ({len(list(G.predecessors(d)))} senders)",
                 "to": d,
                 "count": len(just_below),
                 "total": round(sum(just_below), 2),
                 "threshold": smurf_threshold,
             })
 
-    # 3) Nodos puente / cuentas "mula" (entrada ≈ salida + alta intermediación)
+    # 3) Bridge nodes / "mule" accounts (inflow ≈ outflow + high betweenness)
     btw = nx.betweenness_centrality(G) if G.number_of_nodes() <= 500 else {}
     mules = []
     hubs = []
@@ -279,7 +279,7 @@ def analyze_financial_csv(
             for u, v, d in list(G.edges(data=True))[:200]:
                 eu, _ = db.upsert_entity(case_id, "organization", u, {"_fuentes": ["FININT CSV"]}, pivot=False)
                 ev, _ = db.upsert_entity(case_id, "organization", v, {"_fuentes": ["FININT CSV"]}, pivot=False)
-                lbl = f"flujo {round(d['weight'], 2)} ({d['count']}x)"
+                lbl = f"flow {round(d['weight'], 2)} ({d['count']}x)"
                 db.add_edge(case_id, eu["id"], ev["id"], lbl, "finint")
                 imported += 1
         db.touch(case_id)
@@ -303,7 +303,7 @@ def analyze_financial_csv(
     }
 
 
-# ------------------------------------------------------------------ Resolución Difusa (Fuzzy Entity Resolution)
+# ------------------------------------------------------------------ Fuzzy entity resolution
 
 LEGAL_SUFFIX_RE = re.compile(r"\b(spa|ltda|limitada|s\.?a\.?|e\.?i\.?r\.?l\.?|inc|llc|corp|s\.?r\.?l\.?|cia)\b", re.IGNORECASE)
 
@@ -345,7 +345,7 @@ def find_fuzzy_duplicates(case_id: int, threshold: float = 0.78) -> dict[str, An
             eb, nb, tb, pb = prep[j]
             if (ea["id"], eb["id"]) in existing_edges:
                 continue
-            # Compatibilidad de tipos
+            # Type compatibility
             if ea["type"] != eb["type"] and {ea["type"], eb["type"]} not in ({"person", "username"}, {"username", "email"}):
                 continue
             seq_r = difflib.SequenceMatcher(None, na, nb).ratio()
@@ -355,23 +355,23 @@ def find_fuzzy_duplicates(case_id: int, threshold: float = 0.78) -> dict[str, An
             if best >= threshold:
                 reasons = []
                 if pa == pb and na != nb:
-                    reasons.append("Fonética española idéntica")
+                    reasons.append("Identical Spanish phonetics")
                 if seq_r >= threshold:
-                    reasons.append(f"Similitud texto {round(seq_r*100)}%")
+                    reasons.append(f"Text similarity {round(seq_r*100)}%")
                 if tok_r >= 0.8:
-                    reasons.append(f"Palabras compartidas ({', '.join(sorted(ta & tb)[:3])})")
+                    reasons.append(f"Shared words ({', '.join(sorted(ta & tb)[:3])})")
                 pairs.append({
                     "a": {"id": ea["id"], "type": ea["type"], "label": ea["label"]},
                     "b": {"id": eb["id"], "type": eb["type"], "label": eb["label"]},
                     "score": round(best * 100, 1),
-                    "reasons": reasons or ["Similitud difusa alta"],
+                    "reasons": reasons or ["High fuzzy similarity"],
                 })
 
     pairs.sort(key=lambda x: -x["score"])
     return {"total": len(pairs), "pairs": pairs[:40]}
 
 
-# ------------------------------------------------------------------ Co-Presencia (Pattern of Life)
+# ------------------------------------------------------------------ Co-presence (Pattern of Life)
 
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?")
 
@@ -388,7 +388,7 @@ def analyze_copresence(case_id: int, window_hours: float = 48.0, radius_km: floa
     g = db.graph(case_id)
     ents = {e["id"]: e for e in g["entities"]}
 
-    # 1) Eventos temporales por entidad
+    # 1) Temporal events per entity
     events: list[tuple[dt.datetime, str, str, str]] = []
     for e in g["entities"]:
         for k, v in (e.get("attrs") or {}).items():
@@ -424,7 +424,7 @@ def analyze_copresence(case_id: int, window_hours: float = 48.0, radius_km: floa
                 "delta_hours": round(diff_h, 1),
             })
 
-    # 2) Co-presencia espacial entre entidades vinculadas a ubicaciones
+    # 2) Spatial co-presence between entities linked to locations
     ent_locs: dict[str, list[tuple[float, float, str]]] = defaultdict(list)
     for e in g["entities"]:
         at = e.get("attrs") or {}

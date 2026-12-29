@@ -70,7 +70,7 @@ class LabForensicsTests(unittest.TestCase):
     def test_image_forensics_ela_clone_and_stego(self):
         im = Image.new("RGB", (320, 240), (40, 45, 50))
         d = ImageDraw.Draw(im)
-        # Crear textura rica y clonarla exactamente a otro lugar (copy-move)
+        # Create a rich texture and clone it exactly to another spot (copy-move)
         for y in range(20, 84, 4):
             for x in range(20, 84, 4):
                 c = ((x * 7 + y * 13) % 200) + 30
@@ -91,7 +91,7 @@ class LabForensicsTests(unittest.TestCase):
         self.assertIn("SECRET_PAYLOAD_AFTER_EOF_12345", res["binary"]["trailing_strings"])
 
     def test_document_forensics_diff_and_stylometry(self):
-        # DOCX con texto borrado en Tracked Changes y ruta local filtrada
+        # DOCX with text deleted via Tracked Changes and a leaked local path
         zbuf = io.BytesIO()
         with zipfile.ZipFile(zbuf, "w") as zf:
             zf.writestr("docProps/core.xml", '<cp:coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"><dc:creator>Juan</dc:creator><cp:lastModifiedBy>Pedro</cp:lastModifiedBy></cp:coreProperties>')
@@ -101,21 +101,21 @@ class LabForensicsTests(unittest.TestCase):
         self.assertTrue(any("MONTO ORIGINAL OCULTO 9999" in x for x in fdoc["deleted_tracked_text"]))
         self.assertTrue(any("juan_sospechoso" in p for p in fdoc["leaked_paths"]))
 
-        # Diff con cifras alteradas
+        # Diff with altered figures
         diff = diff_documents("v1.txt", b"Contrato por 1.500.000 pesos el 2026-01-10", "v2.txt", b"Contrato por 9.500.000 pesos el 2026-01-10")
         self.assertIn("1.500.000", diff["changed_numbers"]["only_in_a"])
         self.assertIn("9.500.000", diff["changed_numbers"]["only_in_b"])
 
-        # Estilometría
+        # Stylometry
         a_style = "Hola!! Como estas?? Yo siempre pienso que la verdad sale a la luz... pero bueno, hay que esperar porque todo llega cuando corresponde!! 😊"
         b_style = "En consecuencia, resulta pertinente señalar que los antecedentes técnicos permiten verificar la consistencia documental conforme a los criterios establecidos."
         unk = "Mira!! Yo creo que la verdad siempre sale a la luz... pero bueno, hay que tener paciencia porque todo llega!! 😊"
-        st = stylometry_analyze(unk, [{"name": "Autor A", "text": a_style}, {"name": "Autor B", "text": b_style}])
-        self.assertEqual(st["ranking"][0]["name"], "Autor A")
+        st = stylometry_analyze(unk, [{"name": "Author A", "text": a_style}, {"name": "Author B", "text": b_style}])
+        self.assertEqual(st["ranking"][0]["name"], "Author A")
 
     def test_geoint_solar_chronolocation(self):
         import datetime as dt
-        # Santiago, Chile a las 15:00 local (18:00 UTC) el 2026-11-20
+        # Santiago, Chile at 15:00 local (18:00 UTC) on 2026-11-20
         az, el = solar_position(-33.4489, -70.6693, dt.datetime(2026, 11, 20, 18, 0))
         self.assertGreater(el, 40.0)
         sh_az = (az + 180.0) % 360.0
@@ -129,10 +129,10 @@ class LabForensicsTests(unittest.TestCase):
     def test_ach_finint_fuzzy_and_copresence(self):
         # ACH
         ach = {
-            "hypotheses": [{"id": "H1", "title": "Misma persona"}, {"id": "H2", "title": "Homónimo"}],
+            "hypotheses": [{"id": "H1", "title": "Same person"}, {"id": "H2", "title": "Namesake"}],
             "evidences": [
-                {"id": "E1", "text": "Misma foto original", "credibility": 3},
-                {"id": "E2", "text": "Mismo alias", "credibility": 1},
+                {"id": "E1", "text": "Same original photo", "credibility": 3},
+                {"id": "E2", "text": "Same alias", "credibility": 1},
             ],
             "ratings": {"E1": {"H1": "++", "H2": "--"}, "E2": {"H1": "+", "H2": "+"}},
         }
@@ -140,9 +140,9 @@ class LabForensicsTests(unittest.TestCase):
         self.assertEqual(ev["leading_hypothesis"]["id"], "H1")
         self.assertEqual(ev["decisive_evidence"][0]["id"], "E1")
 
-        # FININT CSV: ciclo + pitufeo + mula
+        # FININT CSV: cycle + smurfing + mule
         csv_data = (
-            "origen,destino,monto,fecha\n"
+            "from,to,amount,date\n"
             "Alfa,Beta,9500,2026-05-01\n"
             "Alfa,Beta,9400,2026-05-02\n"
             "Alfa,Beta,9600,2026-05-03\n"
@@ -154,16 +154,16 @@ class LabForensicsTests(unittest.TestCase):
         self.assertGreaterEqual(fin["summary"]["smurfing_alerts"], 1)
         self.assertGreaterEqual(fin["summary"]["mule_candidates"], 1)
 
-        # Fuzzy + Co-presencia en BD
+        # Fuzzy + co-presence in DB
         c = db.create_case("Intel Test Case")
-        db.upsert_entity(c["id"], "organization", "Inversiones Los Robles SpA", {"Creada": "2026-06-10 10:00"})
-        db.upsert_entity(c["id"], "organization", "Inversiones Los Roblez Ltda", {"Creada": "2026-06-10 14:00"})
+        db.upsert_entity(c["id"], "organization", "Inversiones Los Robles SpA", {"Registered": "2026-06-10 10:00"})
+        db.upsert_entity(c["id"], "organization", "Inversiones Los Roblez Ltda", {"Registered": "2026-06-10 14:00"})
         l1, _ = db.upsert_entity(c["id"], "location", "Valparaiso Centro", {"_lat": -33.0472, "_lon": -71.6127})
         l2, _ = db.upsert_entity(c["id"], "location", "Vina del Mar", {"_lat": -33.0245, "_lon": -71.5518})
-        a1, _ = db.upsert_entity(c["id"], "account", "https://example.com/u1", {"Plataforma": "X", "Usuario": "u1"})
-        a2, _ = db.upsert_entity(c["id"], "account", "https://example.com/u2", {"Plataforma": "IG", "Usuario": "u2"})
-        db.add_edge(c["id"], a1["id"], l1["id"], "ubicado en", "test")
-        db.add_edge(c["id"], a2["id"], l2["id"], "ubicado en", "test")
+        a1, _ = db.upsert_entity(c["id"], "account", "https://example.com/u1", {"Platform": "X", "Username": "u1"})
+        a2, _ = db.upsert_entity(c["id"], "account", "https://example.com/u2", {"Platform": "IG", "Username": "u2"})
+        db.add_edge(c["id"], a1["id"], l1["id"], "located at", "test")
+        db.add_edge(c["id"], a2["id"], l2["id"], "located at", "test")
 
         fuz = find_fuzzy_duplicates(c["id"], threshold=0.75)
         self.assertGreaterEqual(fuz["total"], 1)
@@ -172,10 +172,10 @@ class LabForensicsTests(unittest.TestCase):
         self.assertGreaterEqual(len(cop["temporal_coincidences"]), 1)
 
     def test_opsec_redact_vault_and_rules(self):
-        c = db.create_case("Caso Secreto Juan")
-        db.upsert_entity(c["id"], "person", "Juan Perez Soto", {"Nota": "Contacto juan@secreto.example"})
+        c = db.create_case("Juan Secret Case")
+        db.upsert_entity(c["id"], "person", "Juan Perez Soto", {"Note": "Contact juan@secreto.example"})
         db.upsert_entity(c["id"], "email", "juan@secreto.example", {})
-        db.update_case(c["id"], notes="Transferencia urgente al Banco Patagonia")
+        db.update_case(c["id"], notes="Urgent transfer to Banco Patagonia")
 
         # Redaction
         red = export_redacted_case(c["id"])
@@ -188,10 +188,10 @@ class LabForensicsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             decrypt_case_vault(blob, "ClaveIncorrecta")
         dec = decrypt_case_vault(blob, "ClaveMaestra2026!")
-        self.assertIn("(descifrado)", dec["name"])
+        self.assertIn("(decrypted)", dec["name"])
 
         # Custom Rules Engine
-        rule = db.add_opsec_rule("Alerta Banco", "Banco Patagonia", kind="keyword", severity="alta")
+        rule = db.add_opsec_rule("Bank alert", "Banco Patagonia", kind="keyword", severity="alta")
         scan = scan_case_with_rules(c["id"])
         self.assertGreaterEqual(scan["total_hits"], 1)
         db.delete_opsec_rule(rule["id"])
@@ -212,18 +212,18 @@ class LabForensicsTests(unittest.TestCase):
         d3 = decode_forensic_id("507f1f77bcf86cd799439011")
         self.assertIn("2012-10-17", d3["findings"][0]["timestamp_utc"])
 
-        # Dossier con cadena de prueba
-        c = db.create_case("Dossier Caso")
+        # Dossier with proof chain
+        c = db.create_case("Dossier Case")
         u, _ = db.upsert_entity(c["id"], "username", "nyxaluna", {}, root=True)
-        g, _ = db.upsert_entity(c["id"], "account", "https://github.com/nyxaluna", {"Plataforma": "GitHub", "Confianza": 85})
-        ig, _ = db.upsert_entity(c["id"], "account", "https://instagram.com/nyxa.lun4", {"Plataforma": "Instagram", "Confianza": 92})
-        db.add_edge(c["id"], u["id"], g["id"], "cuenta", "test")
-        db.add_edge(c["id"], g["id"], ig["id"], "misma foto", "test")
+        g, _ = db.upsert_entity(c["id"], "account", "https://github.com/nyxaluna", {"Platform": "GitHub", "Confidence": 85})
+        ig, _ = db.upsert_entity(c["id"], "account", "https://instagram.com/nyxa.lun4", {"Platform": "Instagram", "Confidence": 92})
+        db.add_edge(c["id"], u["id"], g["id"], "account", "test")
+        db.add_edge(c["id"], g["id"], ig["id"], "same profile photo", "test")
 
         dos = build_case_dossier(c["id"])
         self.assertEqual(len(dos["confirmed_accounts"]), 2)
         ig_item = next(a for a in dos["confirmed_accounts"] if "Instagram" in a["label"])
-        self.assertIn("──[misma foto]──▶", ig_item["chain"])
+        self.assertIn("──[same profile photo]──▶", ig_item["chain"])
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ class Wave4UiTests(unittest.TestCase):
         try:
             from playwright.sync_api import sync_playwright  # type: ignore
         except ImportError:
-            self.skipTest("playwright no está instalado en este entorno")
+            self.skipTest("playwright is not installed in this environment")
 
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -57,7 +57,7 @@ class Wave4UiTests(unittest.TestCase):
                         except Exception as exc:
                             last_exc = exc
                     if browser is None:
-                        self.skipTest(f"Navegador Playwright no disponible: {last_exc}")
+                        self.skipTest(f"Playwright browser not available: {last_exc}")
                     page = browser.new_page(viewport={"width": 1440, "height": 900})
                     page.on("pageerror", lambda err: page_errors.append(str(err)))
                     page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)

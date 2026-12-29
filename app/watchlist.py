@@ -110,5 +110,5 @@ class WatchlistManager:
             db._commit()
 
         if added:
-            await _send_alerts(case_id, f"{len(added)} nuevas entidades detectadas.")
+            await _send_alerts(case_id, f"{len(added)} new entities detected.")
         return diff

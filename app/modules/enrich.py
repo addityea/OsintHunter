@@ -1,4 +1,4 @@
-"""Enriquecedores automáticos: se ejecutan solos sobre cada entidad nueva que encaje."""
+"""Auto-enrichers: they run on their own over each new entity that fits."""
 
 import asyncio
 import html
@@ -26,10 +26,10 @@ def snowflake_date(sid) -> str | None:
 @register
 class DiscordInvite(Module):
     name = "discord_invite"
-    title = "Invitación de Discord"
-    description = "Servidor, número de miembros, fecha de creación y quién creó la invitación."
+    title = "Discord invite"
+    description = "Server, member count, creation date and who created the invite."
     inputs = ("url",)
-    sources = ("API pública de Discord",)
+    sources = ("Discord public API",)
     auto = True
 
     def applies(self, entity):
@@ -40,34 +40,34 @@ class DiscordInvite(Module):
         st, d = await ctx.get_json(f"https://discord.com/api/v10/invites/{code}",
                                    params={"with_counts": "true", "with_expiration": "true"})
         if st == 404 or not isinstance(d, dict) or not d.get("guild"):
-            ctx.message = "Invitación caducada o inválida"
+            ctx.message = "Expired or invalid invite"
             return
         g = d["guild"]
         icon = f"https://cdn.discordapp.com/icons/{g['id']}/{g['icon']}.png" if g.get("icon") else None
         ctx.enrich({
             "Servidor": g.get("name"),
-            "Miembros": d.get("approximate_member_count"),
-            "En línea": d.get("approximate_presence_count"),
-            "Caduca": (d.get("expires_at") or "")[:10] or "Nunca",
+            "Members": d.get("approximate_member_count"),
+            "Online": d.get("approximate_presence_count"),
+            "Caduca": (d.get("expires_at") or "")[:10] or "Never",
         })
         org = ctx.add("organization", f"Discord: {g.get('name')}", {
             "ID del servidor": g["id"],
-            "Descripción": g.get("description"),
+            "Description": g.get("description"),
             "Servidor creado": snowflake_date(g["id"]),
-            "Miembros": d.get("approximate_member_count"),
+            "Members": d.get("approximate_member_count"),
             "URL personalizada": g.get("vanity_url_code"),
             "_avatar": icon,
-        }, rel="servidor", pivot=False)
+        }, rel="server", pivot=False)
         inv = d.get("inviter")
         if inv and org:
             avatar = f"https://cdn.discordapp.com/avatars/{inv['id']}/{inv['avatar']}.png" if inv.get("avatar") else None
             acc = ctx.add("account", f"https://discord.com/users/{inv['id']}", {
-                "Plataforma": "Discord", "Usuario": inv.get("username"), "Nombre visible": inv.get("global_name"),
-                "ID": inv["id"], "Creada": snowflake_date(inv["id"]), "Verificación": "Creó la invitación",
-                "_avatar": avatar, "_links": [["Perfil", f"https://discord.com/users/{inv['id']}"]],
-            }, rel="invitación creada por", pivot=False)
+                "Platform": "Discord", "Username": inv.get("username"), "Display name": inv.get("global_name"),
+                "ID": inv["id"], "Registered": snowflake_date(inv["id"]), "Verification": "Created the invite",
+                "_avatar": avatar, "_links": [["Profile", f"https://discord.com/users/{inv['id']}"]],
+            }, rel="invite created by", pivot=False)
             if acc and inv.get("username"):
-                ctx.add("username", inv["username"], rel="usuario", parent=acc, pivot=False)
+                ctx.add("username", inv["username"], rel="user", parent=acc, pivot=False)
 
 
 _geo_lock = asyncio.Lock()
@@ -86,8 +86,8 @@ def _load_cache() -> dict:
 @register
 class Geocode(Module):
     name = "geocode"
-    title = "Geolocalizar ubicación"
-    description = "Convierte el texto de una ubicación en coordenadas para mostrarla en el mapa."
+    title = "Geocode location"
+    description = "Turns a location text into coordinates to show it on the map."
     inputs = ("location",)
     sources = ("OpenStreetMap Nominatim",)
     timeout = 180
@@ -110,46 +110,46 @@ class Geocode(Module):
         cache = _load_cache()
         if key not in cache:
             async with _geo_lock:
-                # Política de uso de Nominatim: como máximo una petición por segundo.
+                # Nominatim usage policy: at most one request per second.
                 wait = 1.1 - (time.time() - _geo_last)
                 if wait > 0:
                     await asyncio.sleep(wait)
                 st, d = await ctx.get_json(
                     "https://nominatim.openstreetmap.org/search",
                     params={"q": q, "format": "json", "limit": 1, "accept-language": "es"},
-                    headers={"User-Agent": "OsintHunter/1.0 (herramienta OSINT local)"},
+                    headers={"User-Agent": "OsintHunter/1.0 (local OSINT tool)"},
                 )
                 _geo_last = time.time()
             if st != 200 or not isinstance(d, list):
-                ctx.message = f"Nominatim respondió {st}"
+                ctx.message = f"Nominatim answered {st}"
                 return
             cache = _load_cache()
             cache[key] = d[0] if d else None
             _GEO_CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         hit = cache.get(key)
         if not hit:
-            ctx.message = "No se encontró en el mapa"
+            ctx.message = "Not found on the map"
             return
         lat, lon = float(hit["lat"]), float(hit["lon"])
         ctx.enrich({
             "_lat": lat, "_lon": lon,
             "Lugar (OpenStreetMap)": hit.get("display_name"),
-            "_links": [["Ver en mapa", f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=10/{lat}/{lon}"]],
+            "_links": [["View on map", f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=10/{lat}/{lon}"]],
         })
 
 
-# Flickr sólo deja consultar fotos públicas sin clave a través del feed, y el feed pide el ID interno (NSID)
+# Without an API key Flickr only allows querying public photos through its feed, and the feed needs the internal ID (NSID)
 FLICKR_NSID = re.compile(r"(?:flickr\.com/(?:photos|people)/)?(\d{5,12}@N\d{2})\b", re.IGNORECASE)
 
 
 @register
 class FlickrGeo(Module):
     name = "flickr_geo"
-    title = "Flickr: fotos con ubicación"
-    description = ("Lee las últimas fotos públicas de un usuario de Flickr (por su ID tipo 12345678@N04) y "
-                   "pone en el mapa las que guardan coordenadas GPS")
+    title = "Flickr: photos with location"
+    description = ("Reads a Flickr user's latest public photos (by their ID like 12345678@N04) and "
+                   "maps those that keep GPS coordinates")
     inputs = ("url", "username")
-    sources = ("Feed público de Flickr",)
+    sources = ("Flickr public feed",)
     auto = True
 
     def applies(self, entity):
@@ -160,7 +160,7 @@ class FlickrGeo(Module):
         r = await ctx.http.get("https://www.flickr.com/services/feeds/photos_public.gne",
                                params={"id": nsid, "format": "rss2", "georss": "1"}, timeout=30)
         if r.status_code != 200 or "<item>" not in r.text:
-            ctx.message = "Sin fotos públicas o el usuario no existe"
+            ctx.message = "No public photos or the user doesn't exist"
             return
         xml = r.text
         owner = re.search(r"<title>Uploads from ([^<]+)</title>", xml)
@@ -181,25 +181,25 @@ class FlickrGeo(Module):
             link = re.search(r"<link>([^<]+)</link>", it)
             title = re.search(r"<title>([^<]*)</title>", it)
             if link:
-                c["links"].append([f"Foto: {(title.group(1) if title else '')[:50] or 'sin título'}", link.group(1)])
+                c["links"].append([f"Photo: {(title.group(1) if title else '')[:50] or 'untitled'}", link.group(1)])
             if date:
                 c["dates"].append(date.group(1)[:10])
         url = f"https://www.flickr.com/photos/{nsid}/"
         acc = ctx.add("account", url, {
-            "Plataforma": "Flickr", "Usuario": nsid, "Nombre visible": owner.group(1).strip() if owner else None,
-            "Fotos públicas recientes": len(items), "Fotos con GPS": sum(c["n"] for c in clusters.values()),
+            "Platform": "Flickr", "Username": nsid, "Display name": owner.group(1).strip() if owner else None,
+            "Recent public photos": len(items), "Fotos con GPS": sum(c["n"] for c in clusters.values()),
             "Primera foto reciente": min(taken) if taken else None, "Última foto": max(taken) if taken else None,
-            "_links": [["Abrir perfil", url]],
-        }, rel="cuenta", pivot=False)
+            "_links": [["Open profile", url]],
+        }, rel="account", pivot=False)
         for c in sorted(clusters.values(), key=lambda c: -c["n"])[:15]:
             ctx.add("location", f"{c['lat']:.4f}, {c['lon']:.4f}", {
-                "_lat": c["lat"], "_lon": c["lon"], "Fotos tomadas aquí": c["n"],
+                "_lat": c["lat"], "_lon": c["lon"], "Photos taken here": c["n"],
                 "Fechas": sorted(set(c["dates"]))[:10] or None, "_links": c["links"][:5],
-            }, rel="foto tomada en", parent=acc)
-        ctx.message = f"{len(items)} fotos recientes · {len(clusters)} lugares con GPS"
+            }, rel="photo taken at", parent=acc)
+        ctx.message = f"{len(items)} recent photos · {len(clusters)} places with GPS"
 
 
-# ---------------------------------------------------------------- perfil público de cuentas sin datos
+# ---------------------------------------------------------------- public profile of accounts with no data
 
 META_TAG = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
 META_KEY = re.compile(r'(?:property|name)\s*=\s*["\']((?:og|twitter):(?:title|description|image))["\']', re.IGNORECASE)
@@ -227,7 +227,7 @@ def page_meta(page: str) -> dict:
 
 
 async def _home(http, url: str) -> dict:
-    """Metadatos de la portada del sitio: lo que se repite ahí es genérico, no del perfil."""
+    """Homepage metadata: whatever repeats there is generic, not from the profile."""
     p = urlparse(url)
     host = f"{p.scheme}://{p.netloc}/"
     if host not in _home_cache:
@@ -240,7 +240,7 @@ async def _home(http, url: str) -> dict:
 
 
 def name_from_title(title: str, user: str, platform: str, host: str) -> str | None:
-    """Nombre visible a partir del título de la página («Ana (@anita_r) | Snapchat» → «Ana»)."""
+    """Display name taken from the page title («Ana (@anita_r) | Snapchat» → «Ana»)."""
     if not title or WALL_TITLES.search(title):
         return None
     u = user.lower()
@@ -262,33 +262,33 @@ def name_from_title(title: str, user: str, platform: str, host: str) -> str | No
 @register
 class AccountPage(Module):
     name = "account_page"
-    title = "Leer el perfil público"
-    description = ("Abre la página de la cuenta y saca el nombre visible, la foto y la descripción que muestra a cualquiera. "
-                   "Sirve para las cuentas de las que sólo se sabía que existen: con eso se pueden puntuar y comparar.")
+    title = "Read the public profile"
+    description = ("Opens the account's page and extracts the display name, photo and description it shows to anyone. "
+                   "Useful for accounts that were only known to exist: with that they can be scored and compared.")
     inputs = ("account",)
-    sources = ("Página pública del perfil",)
+    sources = ("Public profile page",)
     timeout = 40
     auto = True
 
     def applies(self, entity: dict) -> bool:
         a = entity.get("attrs") or {}
-        return (entity["type"] == "account" and a.get("Plataforma") not in NO_PAGE_PLATFORMS
-                and not any(a.get(k) for k in ("Nombre", "Nombre visible", "Nombre real", "_avatar")))
+        return (entity["type"] == "account" and a.get("Platform") not in NO_PAGE_PLATFORMS
+                and not any(a.get(k) for k in ("Name", "Display name", "Real name", "_avatar")))
 
     async def run(self, ctx):
         url = ctx.value if ctx.value.startswith("http") else None
         if not url:
-            raise Skip("La cuenta no tiene una URL que abrir")
+            raise Skip("The account has no URL to open")
         a = ctx.entity.get("attrs") or {}
-        user, platform = str(a.get("Usuario") or ""), str(a.get("Plataforma") or "")
+        user, platform = str(a.get("Username") or ""), str(a.get("Platform") or "")
         r = await ctx.http.get(url, timeout=15)
         if r.status_code in (404, 410):
-            ctx.enrich({"Página del perfil": "No existe (error 404): puede ser un falso positivo"})
-            ctx.message = "La página del perfil no existe"
+            ctx.enrich({"Profile page": "Doesn't exist (error 404): it may be a false positive"})
+            ctx.message = "The profile page doesn't exist"
             return
         meta = page_meta(r.text)
         if r.status_code != 200 or WALL_TITLES.search(meta["title"]) and not meta.get("og:title"):
-            raise Skip(f"La página no deja leer el perfil sin navegador (respuesta {r.status_code})")
+            raise Skip(f"The page won't let you read the profile without a browser (response {r.status_code})")
         home = await _home(ctx.http, url)
         host = (urlparse(str(r.url)).hostname or "").removeprefix("www.")
         same = lambda k: meta.get(k) and meta.get(k) == home.get(k)
@@ -305,6 +305,6 @@ class AccountPage(Module):
         if same("og:description") or platform.lower() in desc.lower() or (user and user.lower() in desc.lower()
                                                                            and len(desc) < 160):
             desc = ""
-        ctx.enrich({"Nombre visible": name, "Descripción": desc[:400] or None, "_avatar": img})
-        got = [x for x, v in (("nombre", name), ("foto", img), ("descripción", desc)) if v]
-        ctx.message = ("Leído: " + ", ".join(got)) if got else "La página no muestra nombre ni foto"
+        ctx.enrich({"Display name": name, "Description": desc[:400] or None, "_avatar": img})
+        got = [x for x, v in (("name", name), ("photo", img), ("description", desc)) if v]
+        ctx.message = ("Read: " + ", ".join(got)) if got else "The page shows no name or photo"

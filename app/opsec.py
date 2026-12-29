@@ -11,14 +11,14 @@ from typing import Any
 
 from .db import db
 
-# ------------------------------------------------------------------ Redaction / Exportación Anonimizada
+# ------------------------------------------------------------------ Redaction / Anonymized export
 
 REDACT_PREFIX = {
-    "person": "SUJETO",
+    "person": "SUBJECT",
     "email": "EMAIL",
     "phone": "TEL",
     "rut": "RUT",
-    "plate": "PATENTE",
+    "plate": "PLATE",
     "ip": "IP",
     "username": "ALIAS",
     "crypto": "WALLET",
@@ -29,7 +29,7 @@ REDACT_PREFIX = {
 def export_redacted_case(case_id: int) -> dict[str, Any]:
     case = db.get_case(case_id)
     if not case:
-        raise ValueError("Caso no encontrado")
+        raise ValueError("Case not found")
     g = db.graph(case_id)
 
     counters: dict[str, int] = defaultdict(int)
@@ -46,7 +46,7 @@ def export_redacted_case(case_id: int) -> dict[str, Any]:
             if lbl and len(lbl) >= 3 and lbl not in mapping and t in ("person", "organization"):
                 mapping[lbl] = mapping.get(val, f"[{REDACT_PREFIX[t]}-{counters[t]}]")
 
-    # Ordenar por longitud descendente para evitar reemplazos parciales
+    # Sort by descending length to avoid partial replacements
     ordered_keys = sorted(mapping.keys(), key=len, reverse=True)
     if ordered_keys:
         pattern = re.compile("|".join(re.escape(k) for k in ordered_keys), re.IGNORECASE)
@@ -87,19 +87,19 @@ def export_redacted_case(case_id: int) -> dict[str, Any]:
     ]
 
     md_lines = [
-        f"# Informe Anonimizado: {redacted_case['name']}",
-        f"_Generado: {redacted_case['exported_redacted']} · {len(mapping)} identificadores redactados_",
+        f"# Anonymized report: {redacted_case['name']}",
+        f"_Generated: {redacted_case['exported_redacted']} · {len(mapping)} identifiers redacted_",
         "",
-        "## Entidades",
+        "## Entities",
     ]
     for re_ent in redacted_entities:
         md_lines.append(f"- **{re_ent['type']}**: `{re_ent['label']}`")
     if redacted_edges:
-        md_lines.append("\n## Relaciones")
+        md_lines.append("\n## Relations")
         for ed in redacted_edges[:150]:
             md_lines.append(f"- `{ed['src']}` — *{ed['label']}* → `{ed['dst']}`")
     if redacted_case["notes"]:
-        md_lines.append("\n## Notas\n" + redacted_case["notes"])
+        md_lines.append("\n## Notes\n" + redacted_case["notes"])
 
     return {
         "redacted_count": len(mapping),
@@ -109,7 +109,7 @@ def export_redacted_case(case_id: int) -> dict[str, Any]:
     }
 
 
-# ------------------------------------------------------------------ Bóveda Cifrada AES-256-GCM (.osintenc)
+# ------------------------------------------------------------------ Encrypted AES-256-GCM vault (.osintenc)
 
 
 def _derive_key(password: str, salt: bytes, iterations: int = 310_000) -> bytes:
@@ -124,10 +124,10 @@ def encrypt_case_vault(case_id: int, password: str) -> tuple[bytes, str]:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     if not password or len(password) < 4:
-        raise ValueError("La contraseña maestra debe tener al menos 4 caracteres.")
+        raise ValueError("The master password must be at least 4 characters long.")
     case = db.get_case(case_id)
     if not case:
-        raise ValueError("Caso no encontrado")
+        raise ValueError("Case not found")
 
     payload = {"exported": time.strftime("%Y-%m-%d %H:%M:%S"), "case": case, **db.graph(case_id)}
     plain = zlib.compress(json.dumps(payload, ensure_ascii=False).encode("utf-8"), level=6)
@@ -147,7 +147,7 @@ def encrypt_case_vault(case_id: int, password: str) -> tuple[bytes, str]:
         "nonce": base64.b64encode(nonce).decode("ascii"),
         "ciphertext": base64.b64encode(ct).decode("ascii"),
     }
-    safe_name = "".join(ch if ch.isalnum() else "_" for ch in case["name"])[:40] or "caso"
+    safe_name = "".join(ch if ch.isalnum() else "_" for ch in case["name"])[:40] or "case"
     return json.dumps(envelope, indent=2).encode("utf-8"), f"osint_{safe_name}.osintenc"
 
 
@@ -157,23 +157,23 @@ def decrypt_case_vault(raw_bytes: bytes, password: str) -> dict[str, Any]:
     try:
         env = json.loads(raw_bytes.decode("utf-8"))
         if env.get("magic") != "OHV1":
-            raise ValueError("Formato de bóveda no reconocido")
+            raise ValueError("Unrecognized vault format")
         salt = base64.b64decode(env["salt"])
         nonce = base64.b64decode(env["nonce"])
         ct = base64.b64decode(env["ciphertext"])
         iterations = int(env.get("iterations", 310_000))
     except Exception as exc:
-        raise ValueError(f"Archivo .osintenc corrupto: {exc}") from exc
+        raise ValueError(f"Corrupt .osintenc file: {exc}") from exc
 
     key = _derive_key(password, salt, iterations)
     try:
         plain = AESGCM(key).decrypt(nonce, ct, b"OsintHunterVaultV1")
     except Exception as exc:
-        raise ValueError("Contraseña incorrecta o archivo manipulado (falló verificación AES-GCM).") from exc
+        raise ValueError("Wrong password or tampered file (AES-GCM verification failed).") from exc
 
     data = json.loads(zlib.decompress(plain).decode("utf-8"))
     src_case = data["case"]
-    case = db.create_case((src_case.get("name") or "Bóveda") + " (descifrado)")
+    case = db.create_case((src_case.get("name") or "Vault") + " (decrypted)")
     with db.batch():
         for e in data.get("entities", []):
             db.upsert_entity(case["id"], e["type"], e["value"], e.get("attrs") or {}, root=bool(e.get("root")), pivot=bool(e.get("pivot", True)))
@@ -184,7 +184,7 @@ def decrypt_case_vault(raw_bytes: bytes, password: str) -> dict[str, Any]:
     return case
 
 
-# ------------------------------------------------------------------ Motor de Reglas (YARA-like)
+# ------------------------------------------------------------------ Rule engine (YARA-like)
 
 
 def _compile_rule(rule: dict[str, Any]):
@@ -223,7 +223,7 @@ def scan_case_with_rules(case_id: int) -> dict[str, Any]:
                     "rule_id": r["id"],
                     "rule_name": r["name"],
                     "severity": r["severity"],
-                    "where": "Notas del caso",
+                    "where": "Case notes",
                     "entity_id": None,
                     "match": m.group(0),
                     "snippet": notes[start:end],

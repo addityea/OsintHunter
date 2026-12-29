@@ -13,15 +13,15 @@ CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 SNOWFLAKE_EPOCHS = [
     ("Discord", 1420070400000, 22),
     ("X / Twitter", 1288834974657, 22),
-    ("Mastodon (aprox)", 0, 16),
+    ("Mastodon (approx)", 0, 16),
     ("Instagram (shard)", 1314220021721, 23),
-    ("Sonyflake / Otros", 1409529600000, 24),
+    ("Sonyflake / Others", 1409529600000, 24),
 ]
 
 
 def _fmt_utc(ms: float) -> str | None:
     try:
-        # Rango razonable: 2005-01-01 a 2035-01-01
+        # Reasonable range: 2005-01-01 to 2035-01-01
         if not (1104537600000 <= ms <= 2051222400000):
             return None
         d = dt.datetime.fromtimestamp(ms / 1000.0, tz=dt.UTC)
@@ -68,7 +68,7 @@ def _decode_uuid(raw: str) -> dict[str, Any] | None:
         mac_hex = ":".join(f"{(mac_int >> (8 * i)) & 0xFF:02x}" for i in reversed(range(6)))
         multicast = bool((mac_int >> 40) & 1)
         info["mac_address"] = mac_hex
-        info["mac_note"] = "MAC aleatoria/multicast" if multicast else "Dirección MAC física real del dispositivo que lo generó"
+        info["mac_note"] = "Random/multicast MAC" if multicast else "Real physical MAC address of the device that generated it"
     elif u.version == 7:
         unix_ms = u.int >> 80
         ts = _fmt_utc(float(unix_ms))
@@ -113,21 +113,21 @@ def _decode_snowflake_or_epoch(raw: str) -> list[dict[str, Any]]:
     val = int(s)
     out = []
 
-    # 1) Posible Unix timestamp directo (s, ms, us, ns)
+    # 1) Possible direct Unix timestamp (s, ms, us, ns)
     if 9 <= len(s) <= 10:
         ts = _fmt_utc(val * 1000.0)
         if ts:
-            out.append({"kind": "Unix Timestamp (segundos)", "timestamp_utc": ts})
+            out.append({"kind": "Unix Timestamp (seconds)", "timestamp_utc": ts})
     elif len(s) == 13:
         ts = _fmt_utc(float(val))
         if ts:
-            out.append({"kind": "Unix Timestamp (milisegundos)", "timestamp_utc": ts})
+            out.append({"kind": "Unix Timestamp (milliseconds)", "timestamp_utc": ts})
     elif len(s) == 16:
         ts = _fmt_utc(val / 1000.0)
         if ts:
-            out.append({"kind": "Unix Timestamp (microsegundos)", "timestamp_utc": ts})
+            out.append({"kind": "Unix Timestamp (microseconds)", "timestamp_utc": ts})
 
-    # 2) Snowflakes de 64 bits (típicamente 17–20 dígitos)
+    # 2) 64-bit snowflakes (typically 17-20 digits)
     if val > (1 << 32):
         for platform, epoch_ms, shift in SNOWFLAKE_EPOCHS:
             ms = (val >> shift) + epoch_ms
@@ -155,7 +155,7 @@ def decode_forensic_id(raw_input: str) -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
     tokens_to_check = [text]
 
-    # Si es una URL (ej: link a tweet, mensaje de Discord, post de Instagram/Mastodon), extraer segmentos y query params
+    # If it is a URL (e.g. a link to a tweet, Discord message, Instagram/Mastodon post), extract segments and query params
     if text.startswith(("http://", "https://")):
         p = urlparse(text)
         host = (p.hostname or "").lower()
@@ -163,7 +163,7 @@ def decode_forensic_id(raw_input: str) -> dict[str, Any]:
         tokens_to_check.extend(segs)
         for vals in parse_qs(p.query).values():
             tokens_to_check.extend(vals)
-        findings.append({"kind": "URL desglosada", "host": host, "segments": segs})
+        findings.append({"kind": "URL broken down", "host": host, "segments": segs})
 
     seen_tokens = set()
     for tok in tokens_to_check:
@@ -193,7 +193,7 @@ def decode_forensic_id(raw_input: str) -> dict[str, Any]:
             continue
 
         for sf in _decode_snowflake_or_epoch(tok):
-            # Si viene de URL de discord/twitter, priorizar la plataforma exacta
+            # If it came from a discord/twitter URL, prefer the exact platform
             if text.startswith("http"):
                 low_u = text.lower()
                 if ("discord" in low_u and "Discord" not in sf["kind"]) or (
@@ -203,7 +203,7 @@ def decode_forensic_id(raw_input: str) -> dict[str, Any]:
                         continue
             findings.append({"token": tok, **sf})
 
-        # Intento Base64 legible si mide >= 12 chars
+        # Readable Base64 attempt when the token is >= 12 chars
         if len(tok) >= 12 and re.fullmatch(r"[A-Za-z0-9+/=\-_]+", tok) and not tok.isdigit():
             try:
                 pad = "=" * ((4 - len(tok) % 4) % 4)

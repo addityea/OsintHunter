@@ -82,7 +82,7 @@ def transcribe_media(path: str | Path) -> dict[str, Any]:
     try:
         from faster_whisper import WhisperModel  # type: ignore
     except ImportError:
-        return {"ok": False, "error": "faster-whisper no instalado", "text": ""}
+        return {"ok": False, "error": "faster-whisper not installed", "text": ""}
 
     model_name = str(settings.get("whisper_model") or "base")
     try:
@@ -100,10 +100,10 @@ def transcribe_media(path: str | Path) -> dict[str, Any]:
 
 def _case_summary(case_id: int) -> str:
     g = db.graph(case_id)
-    lines = [f"Entidades ({len(g['entities'])}):"]
+    lines = [f"Entities ({len(g['entities'])}):"]
     for e in g["entities"][:40]:
         lines.append(f"- [{e['id']}] ({e['type']}) {e['label']}")
-    lines.append(f"Aristas ({len(g['edges'])}):")
+    lines.append(f"Edges ({len(g['edges'])}):")
     for ed in g["edges"][:40]:
         lines.append(f"- {ed['src']} --{ed['label']}--> {ed['dst']}")
     return "\n".join(lines)
@@ -116,11 +116,8 @@ async def ai_chat(case_id: int, message: str, history: list[dict] | None = None)
     if settings.key("ai"):
         headers["Authorization"] = f"Bearer {settings.key('ai')}"
 
-    lang = settings.get("lang") or "en"
     sys_prompt = (
-        ("You are an expert OSINT analyst. Reply concisely in English, quoting the relevant entity IDs.\n\n"
-         if lang == "en" else
-         "Eres un analista OSINT experto. Responde en español de forma concisa citando los IDs de entidad relevantes.\n\n")
+        "You are an expert OSINT analyst. Reply concisely in English, quoting the relevant entity IDs.\n\n"
         + _case_summary(case_id)
     )
     msgs = [{"role": "system", "content": sys_prompt}]
@@ -140,9 +137,9 @@ async def ai_chat(case_id: int, message: str, history: list[dict] | None = None)
                 data = r.json()
                 reply = data["choices"][0]["message"]["content"]
                 return {"ok": True, "reply": reply, "model": model}
-            return {"ok": False, "reply": f"LLM respondió {r.status_code}", "model": model}
+            return {"ok": False, "reply": f"LLM responded with {r.status_code}", "model": model}
     except Exception as exc:
-        return {"ok": False, "reply": f"Sin conexión con LLM local ({exc}).", "model": model}
+        return {"ok": False, "reply": f"No connection to the local LLM ({exc}).", "model": model}
 
 
 async def ai_suggest(case_id: int) -> dict[str, Any]:
@@ -152,29 +149,29 @@ async def ai_suggest(case_id: int) -> dict[str, Any]:
         t = e["type"]
         if t == "username":
             suggestions.append({
-                "title": f"Barrido profundo de {e['value']}",
-                "reason": "Buscar perfiles adicionales y gists públicos",
+                "title": f"Deep sweep of {e['value']}",
+                "reason": "Look for additional profiles and public gists",
                 "entity_id": e["id"],
                 "module": "dev_profiles",
             })
         elif t == "email":
             suggestions.append({
-                "title": f"Verificar infostealers para {e['value']}",
-                "reason": "Comprobar exposición en HudsonRock y llaves PGP",
+                "title": f"Check infostealers for {e['value']}",
+                "reason": "Check exposure on HudsonRock and PGP keys",
                 "entity_id": e["id"],
                 "module": "hudsonrock",
             })
         elif t == "domain":
             suggestions.append({
-                "title": f"Análisis web profundo de {e['value']}",
-                "reason": "Extraer favicon mmh3, IDs GA/GTM y stack tecnológico",
+                "title": f"Deep web analysis of {e['value']}",
+                "reason": "Extract favicon mmh3, GA/GTM IDs and tech stack",
                 "entity_id": e["id"],
                 "module": "domain_deep_free",
             })
         elif t == "ip":
             suggestions.append({
-                "title": f"Consultar BGP/ASN de {e['value']}",
-                "reason": "Identificar prefijo anunciado y organización en RIPEstat",
+                "title": f"Query BGP/ASN for {e['value']}",
+                "reason": "Identify the announced prefix and organization on RIPEstat",
                 "entity_id": e["id"],
                 "module": "ip_bgp",
             })
@@ -184,8 +181,8 @@ async def ai_suggest(case_id: int) -> dict[str, Any]:
     if not suggestions and g["entities"]:
         e0 = g["entities"][0]
         suggestions.append({
-            "title": f"Explorar pivotes de {e0['label']}",
-            "reason": "Ejecutar escaneo estándar sobre la entidad principal",
+            "title": f"Explore pivots from {e0['label']}",
+            "reason": "Run the standard scan over the main entity",
             "entity_id": e0["id"],
             "module": "standard",
         })
@@ -208,8 +205,8 @@ async def ai_ner(case_id: int, apply: bool = False) -> dict[str, Any]:
             em = f"{m.group(1)}@{m.group(2)}.{m.group(3)}".lower()
             found_emails.append({"email": em, "source_entity": e["id"]})
             if apply:
-                ent, _ = db.upsert_entity(case_id, "email", em, {"Origen": "NER ofuscado"})
-                db.add_edge(case_id, e["id"], ent["id"], "menciona", "ai_ner")
+                ent, _ = db.upsert_entity(case_id, "email", em, {"Origin": "Obfuscated NER"})
+                db.add_edge(case_id, e["id"], ent["id"], "mentions", "ai_ner")
     return {"obfuscated_emails": found_emails, "applied": apply}
 
 

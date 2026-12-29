@@ -11,13 +11,13 @@ from .graph_intel import analyze_graph
 from .models import detect_type
 
 TOOLS = [
-    {"name": "osint_list_cases", "description": "Lista los casos en OsintHunter", "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "osint_create_case", "description": "Crea un nuevo caso", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
-    {"name": "osint_scan", "description": "Escanea una entidad en un caso", "inputSchema": {"type": "object", "properties": {"case_id": {"type": "integer"}, "value": {"type": "string"}, "depth": {"type": "integer"}, "preset": {"type": "string"}}, "required": ["case_id", "value"]}},
-    {"name": "osint_get_graph", "description": "Obtiene entidades y aristas de un caso", "inputSchema": {"type": "object", "properties": {"case_id": {"type": "integer"}}, "required": ["case_id"]}},
-    {"name": "osint_global_search", "description": "Búsqueda global FTS5 entre todos los casos", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
-    {"name": "osint_analyze_graph", "description": "Comunidades y centralidad del grafo", "inputSchema": {"type": "object", "properties": {"case_id": {"type": "integer"}}, "required": ["case_id"]}},
-    {"name": "osint_query_datasets", "description": "Consulta datasets locales con DuckDB", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
+    {"name": "osint_list_cases", "description": "List the cases in OsintHunter", "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "osint_create_case", "description": "Create a new case", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
+    {"name": "osint_scan", "description": "Scan an entity in a case", "inputSchema": {"type": "object", "properties": {"case_id": {"type": "integer"}, "value": {"type": "string"}, "depth": {"type": "integer"}, "preset": {"type": "string"}}, "required": ["case_id", "value"]}},
+    {"name": "osint_get_graph", "description": "Get the entities and edges of a case", "inputSchema": {"type": "object", "properties": {"case_id": {"type": "integer"}}, "required": ["case_id"]}},
+    {"name": "osint_global_search", "description": "Global FTS5 search across all cases", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
+    {"name": "osint_analyze_graph", "description": "Graph communities and centrality", "inputSchema": {"type": "object", "properties": {"case_id": {"type": "integer"}}, "required": ["case_id"]}},
+    {"name": "osint_query_datasets", "description": "Query local datasets with DuckDB", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
 ]
 
 
@@ -49,7 +49,7 @@ async def _call_tool(name: str, args: dict[str, Any]) -> Any:
         finally:
             await eng.stop()
         return {"ok": True, "entity_id": ent["id"]}
-    raise ValueError(f"Tool desconocida: {name}")
+    raise ValueError(f"Unknown tool: {name}")
 
 
 def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:

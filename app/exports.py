@@ -117,7 +117,7 @@ def export_case_format(case_id: int, fmt: str) -> tuple[bytes, str, str]:
             if ed["src"] in adj and ed["dst"] in id_to_slug:
                 adj[ed["src"]].append(f"- {ed['label']} → [[{id_to_slug[ed['dst']]}]]")
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-            readme_lines = [f"# {case['name']}", "", "## Entidades"]
+            readme_lines = [f"# {case['name']}", "", "## Entities"]
             for e in ents:
                 slug = id_to_slug[e["id"]]
                 readme_lines.append(f"- [[{slug}]] ({e['type']})")
@@ -128,16 +128,16 @@ def export_case_format(case_id: int, fmt: str) -> tuple[bytes, str, str]:
                     "---",
                     f"# {e['label']}",
                     "",
-                    "## Atributos",
+                    "## Attributes",
                     "```json",
                     json.dumps(e["attrs"], indent=2, ensure_ascii=False),
                     "```",
                     "",
-                    "## Conexiones",
-                    *(adj.get(e["id"]) or ["- Sin conexiones"]),
+                    "## Connections",
+                    *(adj.get(e["id"]) or ["- No connections"]),
                 ]
                 zf.writestr(f"{slug}.md", "\n".join(md))
             zf.writestr("README.md", "\n".join(readme_lines))
         return buf.getvalue(), "application/zip", f"{cname}_obsidian.zip"
 
-    raise ValueError(f"Formato no soportado: {fmt}")
+    raise ValueError(f"Unsupported format: {fmt}")

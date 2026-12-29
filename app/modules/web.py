@@ -13,10 +13,10 @@ SHORTENERS = {"bit.ly", "t.co", "tinyurl.com", "goo.gl", "ow.ly", "is.gd", "buff
 @register
 class UrlFetch(Module):
     name = "url_fetch"
-    title = "Análisis de la URL"
-    description = "Sigue las redirecciones (desacorta enlaces) y extrae título, emails y redes sociales de la página."
+    title = "URL analysis"
+    description = "Follows redirects (unshortens links) and extracts title, emails and social networks from the page."
     inputs = ("url",)
-    sources = ("HTTP directo",)
+    sources = ("Direct HTTP",)
 
     async def run(self, ctx):
         r = await ctx.http.get(ctx.value, timeout=20)
@@ -24,16 +24,16 @@ class UrlFetch(Module):
         host = urlparse(str(r.url)).hostname or ""
         orig_host = urlparse(ctx.value).hostname or ""
         ctx.enrich({
-            "Estado HTTP": r.status_code,
-            "Acortador": "Sí" if orig_host in SHORTENERS else None,
+            "HTTP status": r.status_code,
+            "Acortador": "Yes" if orig_host in SHORTENERS else None,
             "Redirecciones": chain if len(chain) > 1 else None,
             "URL final": str(r.url) if len(chain) > 1 else None,
             "Tipo de contenido": r.headers.get("content-type"),
         })
         if host:
-            ctx.add("domain", host.removeprefix("www."), rel="alojada en")
+            ctx.add("domain", host.removeprefix("www."), rel="hosted at")
         if len(chain) > 1:
-            ctx.add("url", str(r.url), {"_links": [["Abrir", str(r.url)]]}, rel="redirige a", pivot=False)
+            ctx.add("url", str(r.url), {"_links": [["Open", str(r.url)]]}, rel="redirects to", pivot=False)
         if "html" in (r.headers.get("content-type") or ""):
             html = r.text[:2_000_000]
             add_page(ctx, parse_page(html, str(r.url)), r.headers, html)
@@ -43,8 +43,8 @@ def _vt_stats(attrs: dict) -> dict:
     s = attrs.get("last_analysis_stats") or {}
     total = sum(v for v in s.values() if isinstance(v, int))
     return {
-        "VirusTotal: detecciones": f"{s.get('malicious', 0)} maliciosos, {s.get('suspicious', 0)} sospechosos de {total}" if total else None,
-        "VirusTotal: reputación": attrs.get("reputation"),
+        "VirusTotal: detecciones": f"{s.get('malicious', 0)} malicious, {s.get('suspicious', 0)} suspicious out of {total}" if total else None,
+        "VirusTotal: reputation": attrs.get("reputation"),
     }
 
 
@@ -52,7 +52,7 @@ def _vt_stats(attrs: dict) -> dict:
 class VirusTotal(Module):
     name = "virustotal"
     title = "VirusTotal"
-    description = "Detecciones de antivirus y reputación para dominios, IPs, URLs y archivos (hash)."
+    description = "Antivirus detections and reputation for domains, IPs, URLs and files (hash)."
     inputs = ("domain", "ip", "url", "hash")
     keys = ("virustotal",)
     sources = ("VirusTotal",)
@@ -67,24 +67,24 @@ class VirusTotal(Module):
         }[t]
         st, d = await ctx.get_json(f"https://www.virustotal.com/api/v3/{path}", headers={"x-apikey": ctx.key("virustotal")})
         if st == 404:
-            ctx.message = "VirusTotal no lo conoce"
+            ctx.message = "VirusTotal doesn't know it"
             return
         if st != 200 or not isinstance(d, dict):
-            ctx.message = f"VirusTotal respondió {st}"
+            ctx.message = f"VirusTotal answered {st}"
             return
         a = (d.get("data") or {}).get("attributes") or {}
         out = _vt_stats(a)
         gui = {"domain": f"domain/{v}", "ip": f"ip-address/{v}", "url": f"url/{path.split('/')[1]}", "hash": f"file/{v}"}[t]
-        out["_links"] = [["Ver en VirusTotal", f"https://www.virustotal.com/gui/{gui}"]]
+        out["_links"] = [["View on VirusTotal", f"https://www.virustotal.com/gui/{gui}"]]
         if t == "domain":
-            out["VirusTotal: categorías"] = sorted(set((a.get("categories") or {}).values())) or None
+            out["VirusTotal: categories"] = sorted(set((a.get("categories") or {}).values())) or None
         if t == "hash":
             out.update({
-                "Nombre de archivo": a.get("meaningful_name"),
-                "Otros nombres": (a.get("names") or [])[:10] or None,
+                "File name": a.get("meaningful_name"),
+                "Other names": (a.get("names") or [])[:10] or None,
                 "Tipo de archivo": a.get("type_description"),
-                "Tamaño (bytes)": a.get("size"),
-                "Clasificación": ((a.get("popular_threat_classification") or {}).get("suggested_threat_label")),
+                "Size (bytes)": a.get("size"),
+                "Classification": ((a.get("popular_threat_classification") or {}).get("suggested_threat_label")),
                 "MD5": a.get("md5"), "SHA1": a.get("sha1"), "SHA256": a.get("sha256"),
                 "Primera vez visto": a.get("first_submission_date")
                 and time.strftime("%Y-%m-%d", time.gmtime(a["first_submission_date"])),
@@ -96,7 +96,7 @@ class VirusTotal(Module):
 class UrlScan(Module):
     name = "urlscan"
     title = "URLScan.io"
-    description = "Escaneos públicos anteriores del dominio: capturas, IPs y páginas vistas."
+    description = "Previous public scans of the domain: screenshots, IPs and pages seen."
     inputs = ("domain", "url")
     optional_keys = ("urlscan",)
     sources = ("URLScan.io",)
@@ -110,7 +110,7 @@ class UrlScan(Module):
         st, d = await ctx.get_json("https://urlscan.io/api/v1/search/", params={"q": query, "size": 20},
                                    headers=headers)
         if st in (401, 403, 429):
-            ctx.message = "URLScan requiere clave o se superó el límite"
+            ctx.message = "URLScan requires a key or the limit was exceeded"
             return
         results = (d or {}).get("results") if isinstance(d, dict) else None
         if not results:
@@ -121,18 +121,18 @@ class UrlScan(Module):
             if page.get("ip"):
                 ips.add(page["ip"])
             if res.get("result") and len(links) < 5:
-                links.append([f"Escaneo {(res.get('task') or {}).get('time', '')[:10]}",
+                links.append([f"Scan {(res.get('task') or {}).get('time', '')[:10]}",
                               res["result"].replace("/api/v1/result/", "/result/")])
         ctx.enrich({"URLScan: escaneos": (d or {}).get("total"), "_links": links})
         for ip in list(ips)[:10]:
-            ctx.add("ip", ip, rel="visto en (URLScan)", pivot=False)
+            ctx.add("ip", ip, rel="seen in (URLScan)", pivot=False)
 
 
 @register
 class AbuseCh(Module):
     name = "abusech"
     title = "abuse.ch (URLhaus/ThreatFox)"
-    description = "Comprueba si el dominio, IP o URL distribuye malware o es infraestructura de botnets."
+    description = "Checks whether the domain, IP or URL distributes malware or is botnet infrastructure."
     inputs = ("domain", "ip", "url")
     keys = ("abusech",)
     sources = ("URLhaus", "ThreatFox")
@@ -160,4 +160,4 @@ class AbuseCh(Module):
         if out:
             ctx.enrich(out)
         else:
-            ctx.message = "Sin rastro en URLhaus ni ThreatFox"
+            ctx.message = "No trace in URLhaus or ThreatFox"

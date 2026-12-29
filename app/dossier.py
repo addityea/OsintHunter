@@ -5,93 +5,16 @@ from typing import Any
 
 import networkx as nx
 
-from .config import settings
 from .db import db
 from .graph_intel import activity_heatmap
-
-# EN names for graph edge labels (stored in Spanish); used when settings lang == "en"
-EN_REL = {
-    "usuario": "user",
-    "enlaza a": "links to",
-    "cuenta": "account",
-    "perfil": "profile",
-    "aparece en": "appears in",
-    "web oficial": "official web",
-    "visto en (URLScan)": "seen in (URLScan)",
-    "usuario en metadatos": "user in metadata",
-    "ubicación del prefijo": "prefix location",
-    "ubicación declarada": "declared location",
-    "transacción ETH": "ETH transaction",
-    "titular (NIC Chile)": "registrant (NIC Chile)",
-    "subdominio": "subdomain",
-    "servidor": "server",
-    "resuelve a": "resolves to",
-    "registrado en": "registered at",
-    "redirige a": "redirects to",
-    "red": "network",
-    "red social en la web": "social network on web",
-    "razón social": "legal name",
-    "publicado en": "published at",
-    "propiedad declarada (InfoProbidad)": "declared property (InfoProbidad)",
-    "posible usuario": "possible user",
-    "posible perfil (nombre completo)": "possible profile (full name)",
-    "nombre": "name",
-    "nombre de host": "hostname",
-    "mismo servidor": "same server",
-    "mismo nombre (InfoProbidad)": "same name (InfoProbidad)",
-    "misma clave SSH": "same SSH key",
-    "miembro de": "member of",
-    "mencionado en Tor": "mentioned on Tor",
-    "lugar de nacimiento": "birthplace",
-    "invitación de Discord": "Discord invite",
-    "invitación creada por": "invite created by",
-    "institución (ORCID)": "institution (ORCID)",
-    "histórico": "historical",
-    "geolocalizada en": "geolocated at",
-    "foto tomada en": "photo taken at",
-    "empresa en metadatos": "company in metadata",
-    "empresa con su nombre": "company by name",
-    "email en metadatos": "email in metadata",
-    "email en la web": "email on web",
-    "email en ORCID": "email on ORCID",
-    "dominio": "domain",
-    "dominio (Shodan)": "domain (Shodan)",
-    "cónyuge (InfoProbidad)": "spouse (InfoProbidad)",
-    "cuenta oficial": "official account",
-    "comprometido en": "breached at",
-    "autor de documentos": "document author",
-    "archivada": "archived",
-    "alojada en": "hosted at",
-    "afiliación académica": "academic affiliation",
-    "RUT en la web": "RUT on web",
-    "RUT en documentos": "RUT in documents",
-    "DNS inverso": "reverse DNS",
-    "relacionado": "related",
-    "vinculado": "linked",
-    "menciona": "mentions",
-    "remitente": "sender",
-    "destinatario": "recipient",
-    "salto Received": "Received hop",
-    "tomada en": "taken at",
-    "búsqueda inversa": "reverse search",
-    "misma foto de perfil": "same profile photo",
-    "mención": "mention",
-}
 
 
 def build_case_dossier(case_id: int) -> dict[str, Any]:
     case = db.get_case(case_id)
     if not case:
-        raise ValueError("Caso no encontrado")
+        raise ValueError("Case not found")
     g = db.graph(case_id)
     ents = {e["id"]: e for e in g["entities"]}
-    en = (settings.get("lang") or "en") == "en"
-
-    def _rel(label: str) -> str:
-        return EN_REL.get(label, label) if en else label
-
-    def _L(es: str, english: str) -> str:
-        return english if en else es
 
     G = nx.Graph()
     edge_labels: dict[tuple[str, str], str] = {}
@@ -112,7 +35,7 @@ def build_case_dossier(case_id: int) -> dict[str, Any]:
         best_path = None
         for r in roots:
             if r["id"] == target_id:
-                return f"{r['label']} {_L('(objetivo raíz)', '(root target)')}"
+                return f"{r['label']} (root target)"
             if r["id"] in G and target_id in G:
                 try:
                     p = nx.shortest_path(G, r["id"], target_id)
@@ -125,30 +48,30 @@ def build_case_dossier(case_id: int) -> dict[str, Any]:
         parts = [ents[best_path[0]]["label"]]
         for i in range(len(best_path) - 1):
             u, v = best_path[i], best_path[i + 1]
-            rel = _rel(edge_labels.get((u, v), "vinculado"))
+            rel = edge_labels.get((u, v), "linked")
             parts.append(f"──[{rel}]──▶ {ents[v]['label']}")
         return " ".join(parts)
 
-    # Clasificación de cuentas por confianza/veredicto
+    # Classify accounts by confidence/verdict
     confirmed_accounts = []
     probable_accounts = []
     for e in g["entities"]:
         if e["type"] != "account":
             continue
         at = e.get("attrs") or {}
-        if at.get("_verdict") == "descartada":
+        if at.get("_verdict") == "discarded":
             continue
-        conf = int(at.get("Confianza") or 0)
+        conf = int(at.get("Confidence") or 0)
         item = {
             "id": e["id"],
             "label": e["label"],
             "url": e["value"],
             "confidence": conf,
             "verdict": at.get("_verdict") or "",
-            "signals": (at.get("Señales") or [])[:3],
+            "signals": (at.get("Signals") or [])[:3],
             "chain": _proof_chain(e["id"]),
         }
-        if at.get("_verdict") == "confirmada" or conf >= 70:
+        if at.get("_verdict") == "confirmed" or conf >= 70:
             confirmed_accounts.append(item)
         elif conf >= 40:
             probable_accounts.append(item)
@@ -172,7 +95,7 @@ def build_case_dossier(case_id: int) -> dict[str, Any]:
         if e["type"] in ("person", "organization", "rut", "email", "phone", "domain") and not e.get("root")
     ]
 
-    # Pistas abiertas (entidades pivotables que aún no tienen ejecuciones ok)
+    # Open leads (pivotable entities that do not have ok runs yet)
     scanned_ids = {r["entity_id"] for r in g["runs"] if r["status"] in ("ok", "empty")}
     open_leads = [
         {"id": e["id"], "type": e["type"], "label": e["label"]}
@@ -182,55 +105,55 @@ def build_case_dossier(case_id: int) -> dict[str, Any]:
 
     hm = activity_heatmap(case_id)
 
-    # Generar Markdown ejecutivo listo para copiar/entregar
+    # Generate an executive Markdown report ready to copy/deliver
     md = [
-        f"# {_L('Dossier Ejecutivo', 'Executive Dossier')}: {case['name']}",
-        f"_{_L('Generado', 'Generated')}: {time.strftime('%Y-%m-%d %H:%M')} · {len(g['entities'])} {_L('entidades', 'entities')} · {len(g['edges'])} {_L('conexiones', 'connections')}_",
+        f"# Executive Dossier: {case['name']}",
+        f"_Generated: {time.strftime('%Y-%m-%d %H:%M')} · {len(g['entities'])} entities · {len(g['edges'])} connections_",
         "",
-        f"## 1. {_L('Objetivo(s) Iniciales', 'Initial Target(s)')}",
+        "## 1. Initial Target(s)",
     ]
     for r in roots:
         md.append(f"- **{r['type'].upper()}**: `{r['label']}`")
 
-    md.append(f"\n## 2. {_L('Identidades de Alta Confianza / Confirmadas', 'High-Confidence / Confirmed Identities')} ({len(confirmed_accounts)})")
+    md.append(f"\n## 2. High-Confidence / Confirmed Identities ({len(confirmed_accounts)})")
     if confirmed_accounts:
         for a in confirmed_accounts[:20]:
-            md.append(f"- **{a['label']}** ({a['confidence']}%)\n  - {_L('Cadena de prueba', 'Proof chain')}: `{a['chain']}`")
+            md.append(f"- **{a['label']}** ({a['confidence']}%)\n  - Proof chain: `{a['chain']}`")
             if a["signals"]:
-                md.append(f"  - {_L('Señales', 'Signals')}: {'; '.join(a['signals'])}")
+                md.append(f"  - Signals: {'; '.join(a['signals'])}")
     else:
-        md.append(f"- {_L('_Sin cuentas de confianza ≥70% todavía._', '_No accounts with confidence ≥70% yet._')}")
+        md.append("- _No accounts with confidence ≥70% yet._")
 
     if probable_accounts:
-        md.append(f"\n## 3. {_L('Identidades Probables a Verificar', 'Likely Identities to Verify')} ({len(probable_accounts)})")
+        md.append(f"\n## 3. Likely Identities to Verify ({len(probable_accounts)})")
         for a in probable_accounts[:15]:
             md.append(f"- **{a['label']}** ({a['confidence']}%) — `{a['chain']}`")
 
     if orgs_persons:
-        md.append(f"\n## 4. {_L('Datos Clave Vinculados', 'Linked Key Data')} ({len(orgs_persons)})")
+        md.append(f"\n## 4. Linked Key Data ({len(orgs_persons)})")
         for x in orgs_persons[:20]:
             md.append(f"- **[{x['type']}] {x['label']}** — `{x['chain']}`")
 
-    md.append(f"\n## 5. {_L('Huella Geográfica y Horaria', 'Geographic and Time Footprint')}")
+    md.append("\n## 5. Geographic and Time Footprint")
     if hm.get("total_events"):
         off = hm.get("estimated_utc_offset")
-        off_str = f"UTC{off:+d}" if isinstance(off, int) else _L("N/D", "N/A")
-        md.append(f"- **{_L('Patrón horario', 'Time pattern')}**: {hm['total_events']} {_L('marcas temporales', 'time stamps')} · {_L('Sueño est.', 'Est. sleep')}: `{hm['sleep_window_utc']}` · {_L('Zona probable', 'Likely zone')}: **{off_str}**")
+        off_str = f"UTC{off:+d}" if isinstance(off, int) else "N/A"
+        md.append(f"- **Time pattern**: {hm['total_events']} time stamps · Est. sleep: `{hm['sleep_window_utc']}` · Likely zone: **{off_str}**")
     for loc in locations[:15]:
         md.append(f"- 📍 **{loc['label']}** — `{loc['chain']}`")
 
     if breaches:
-        md.append(f"\n## 6. {_L('Exposición en Filtraciones', 'Breach Exposure')} ({len(breaches)})")
+        md.append(f"\n## 6. Breach Exposure ({len(breaches)})")
         for b in breaches[:15]:
             md.append(f"- ⚠️ **{b['label']}** — `{b['chain']}`")
 
     if open_leads:
-        md.append(f"\n## 7. {_L('Pistas Abiertas Pendientes de Investigar', 'Open Leads Pending Investigation')} ({len(open_leads)})")
+        md.append(f"\n## 7. Open Leads Pending Investigation ({len(open_leads)})")
         for ld in open_leads:
             md.append(f"- 🔍 `[{ld['type']}]` **{ld['label']}**")
 
     if case.get("notes"):
-        md.append(f"\n## 8. {_L('Notas del Analista', 'Analyst Notes')}\n" + case["notes"])
+        md.append("\n## 8. Analyst Notes\n" + case["notes"])
 
     return {
         "case_name": case["name"],

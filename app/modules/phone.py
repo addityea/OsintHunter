@@ -5,17 +5,17 @@ from phonenumbers.phonenumberutil import NumberParseException, PhoneNumberType
 from .base import Module, Skip, register
 
 TYPE_NAMES = {
-    PhoneNumberType.MOBILE: "Móvil",
-    PhoneNumberType.FIXED_LINE: "Fijo",
-    PhoneNumberType.FIXED_LINE_OR_MOBILE: "Fijo o móvil",
-    PhoneNumberType.TOLL_FREE: "Gratuito",
-    PhoneNumberType.PREMIUM_RATE: "Tarificación especial",
-    PhoneNumberType.SHARED_COST: "Coste compartido",
+    PhoneNumberType.MOBILE: "Mobile",
+    PhoneNumberType.FIXED_LINE: "Landline",
+    PhoneNumberType.FIXED_LINE_OR_MOBILE: "Landline or mobile",
+    PhoneNumberType.TOLL_FREE: "Toll-free",
+    PhoneNumberType.PREMIUM_RATE: "Premium rate",
+    PhoneNumberType.SHARED_COST: "Shared cost",
     PhoneNumberType.VOIP: "VoIP",
-    PhoneNumberType.PERSONAL_NUMBER: "Número personal",
-    PhoneNumberType.PAGER: "Buscapersonas",
+    PhoneNumberType.PERSONAL_NUMBER: "Personal number",
+    PhoneNumberType.PAGER: "Pager",
     PhoneNumberType.UAN: "UAN",
-    PhoneNumberType.VOICEMAIL: "Buzón de voz",
+    PhoneNumberType.VOICEMAIL: "Voicemail",
 }
 
 
@@ -26,16 +26,16 @@ def parse(ctx) -> phonenumbers.PhoneNumber:
         return phonenumbers.parse(raw, None if raw.startswith("+") else region)
     except NumberParseException as e:
         raise Skip(
-            "No se pudo interpretar el número. Escríbelo con prefijo internacional (+34…, +54…) "
-            "o define tu país por defecto en Ajustes."
+            "Couldn't parse the number. Write it with the international prefix (+34…, +54…) "
+            "or set your default country in Settings."
         ) from e
 
 
 @register
 class PhoneInfo(Module):
     name = "phone_info"
-    title = "Análisis del teléfono"
-    description = "País, región, operador original, tipo de línea y zona horaria (sin conexión, base de Google libphonenumber)."
+    title = "Phone analysis"
+    description = "Country, region, original carrier, line type and time zone (offline, Google libphonenumber database)."
     inputs = ("phone",)
     sources = ("libphonenumber",)
 
@@ -44,35 +44,35 @@ class PhoneInfo(Module):
         e164 = phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.E164)
         digits = e164.lstrip("+")
         region = phonenumbers.region_code_for_number(n)
-        country = geocoder.country_name_for_number(n, "es")
-        place = geocoder.description_for_number(n, "es")
+        country = geocoder.country_name_for_number(n, "en")
+        place = geocoder.description_for_number(n, "en")
         ctx.enrich({
-            "Válido": "Sí" if phonenumbers.is_valid_number(n) else "No (formato posible pero no asignado)",
+            "Valid": "Yes" if phonenumbers.is_valid_number(n) else "No (possible format but unassigned)",
             "E.164": e164,
-            "Internacional": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.INTERNATIONAL),
-            "Nacional": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.NATIONAL),
-            "País": f"{country} ({region})" if country else region,
-            "Zona": place if place and place != country else None,
-            "Operador original": carrier.name_for_number(n, "es") or None,
-            "Tipo de línea": TYPE_NAMES.get(phonenumbers.number_type(n), "Desconocido"),
-            "Zona horaria": list(timezone.time_zones_for_number(n)) or None,
+            "International": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.INTERNATIONAL),
+            "National": phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.NATIONAL),
+            "Country": f"{country} ({region})" if country else region,
+            "Area": place if place and place != country else None,
+            "Original carrier": carrier.name_for_number(n, "en") or None,
+            "Line type": TYPE_NAMES.get(phonenumbers.number_type(n), "Unknown"),
+            "Time zone": list(timezone.time_zones_for_number(n)) or None,
             "_links": [
                 ["WhatsApp", f"https://wa.me/{digits}"],
                 ["Telegram", f"https://t.me/+{digits}"],
-                ["Buscar en Google", f'https://www.google.com/search?q="{e164}" OR "{digits}"'],
+                ["Search on Google", f'https://www.google.com/search?q="{e164}" OR "{digits}"'],
                 ["Sync.me", f"https://sync.me/search/?number={digits}"],
             ],
         })
         loc = ", ".join(x for x in (place if place != country else None, country) if x)
         if loc:
-            ctx.add("location", loc, rel="ubicación del prefijo", pivot=False)
+            ctx.add("location", loc, rel="prefix location", pivot=False)
 
 
 @register
 class Numverify(Module):
     name = "numverify"
     title = "Numverify"
-    description = "Validación en línea del número y operador actual."
+    description = "Online validation of the number and current carrier."
     inputs = ("phone",)
     keys = ("numverify",)
     sources = ("Numverify",)
@@ -84,11 +84,11 @@ class Numverify(Module):
             "http://apilayer.net/api/validate", params={"access_key": ctx.key("numverify"), "number": e164.lstrip("+")}
         )
         if not isinstance(d, dict) or d.get("error"):
-            ctx.message = str((d or {}).get("error", {}).get("info", f"Respuesta {st}"))
+            ctx.message = str((d or {}).get("error", {}).get("info", f"Response {st}"))
             return
         ctx.enrich({
-            "Numverify: válido": d.get("valid"),
-            "Numverify: operador": d.get("carrier"),
-            "Numverify: tipo": d.get("line_type"),
-            "Numverify: ubicación": d.get("location"),
+            "Numverify: valid": d.get("valid"),
+            "Numverify: carrier": d.get("carrier"),
+            "Numverify: type": d.get("line_type"),
+            "Numverify: location": d.get("location"),
         })

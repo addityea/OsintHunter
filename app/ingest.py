@@ -25,21 +25,21 @@ def _extract_iocs(case_id: int, src_id: str, text: str) -> dict[str, int]:
     counts = {"email": 0, "url": 0, "ip": 0, "rut": 0}
     for em in sorted(set(EMAIL_RE.findall(text)))[:15]:
         ent, _ = db.upsert_entity(case_id, "email", em, {})
-        db.add_edge(case_id, src_id, ent["id"], "menciona", "ingest")
+        db.add_edge(case_id, src_id, ent["id"], "mentions", "ingest")
         counts["email"] += 1
     for u in sorted(set(URL_RE.findall(text)))[:15]:
-        ent, _ = db.upsert_entity(case_id, "url", u, {"_links": [["Abrir", u]]}, pivot=False)
-        db.add_edge(case_id, src_id, ent["id"], "menciona", "ingest")
+        ent, _ = db.upsert_entity(case_id, "url", u, {"_links": [["Open", u]]}, pivot=False)
+        db.add_edge(case_id, src_id, ent["id"], "mentions", "ingest")
         counts["url"] += 1
     for ip in sorted(set(IP_RE.findall(text)))[:15]:
         if ip.startswith(("127.", "0.", "10.", "192.168.")):
             continue
         ent, _ = db.upsert_entity(case_id, "ip", ip, {})
-        db.add_edge(case_id, src_id, ent["id"], "menciona", "ingest")
+        db.add_edge(case_id, src_id, ent["id"], "mentions", "ingest")
         counts["ip"] += 1
     for rut in sorted(set(RUT_RE.findall(text)))[:10]:
         ent, _ = db.upsert_entity(case_id, "rut", rut, {})
-        db.add_edge(case_id, src_id, ent["id"], "menciona", "ingest")
+        db.add_edge(case_id, src_id, ent["id"], "mentions", "ingest")
         counts["rut"] += 1
     return counts
 
@@ -71,10 +71,10 @@ def parse_email_headers(case_id: int, raw_headers: str, filename: str = "email_h
 
     for em in EMAIL_RE.findall(frm):
         e_ent, _ = db.upsert_entity(case_id, "email", em, {})
-        db.add_edge(case_id, doc_ent["id"], e_ent["id"], "remitente", "ingest_eml")
+        db.add_edge(case_id, doc_ent["id"], e_ent["id"], "sender", "ingest_eml")
     for em in EMAIL_RE.findall(to):
         e_ent, _ = db.upsert_entity(case_id, "email", em, {})
-        db.add_edge(case_id, doc_ent["id"], e_ent["id"], "destinatario", "ingest_eml")
+        db.add_edge(case_id, doc_ent["id"], e_ent["id"], "recipient", "ingest_eml")
 
     hops = msg.get_all("Received") or []
     ips_found: list[str] = []
@@ -83,7 +83,7 @@ def parse_email_headers(case_id: int, raw_headers: str, filename: str = "email_h
             if not ip.startswith(("127.", "10.", "192.168.")):
                 ips_found.append(ip)
                 ip_ent, _ = db.upsert_entity(case_id, "ip", ip, {})
-                db.add_edge(case_id, doc_ent["id"], ip_ent["id"], "salto Received", "ingest_eml")
+                db.add_edge(case_id, doc_ent["id"], ip_ent["id"], "Received hop", "ingest_eml")
 
     body_text = ""
     if msg.is_multipart():
@@ -208,5 +208,5 @@ def ingest_file(case_id: int, filename: str, data: bytes) -> dict[str, Any]:
                 processed.append({"file": info.filename, "res": ingest_file(case_id, info.filename, inner_bytes)})
         return {"kind": "zip", "files": len(processed), "results": processed}
 
-    ent, _ = db.upsert_entity(case_id, "document", filename, {"Archivo": filename, "Tamaño": len(data)}, pivot=False)
+    ent, _ = db.upsert_entity(case_id, "document", filename, {"Archivo": filename, "Size": len(data)}, pivot=False)
     return {"kind": "raw", "entity_id": ent["id"]}

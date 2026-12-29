@@ -7,7 +7,7 @@ if TYPE_CHECKING:
 
 
 class Skip(Exception):
-    """El módulo no se puede ejecutar (falta una clave, la entrada no aplica, etc.)."""
+    """The module cannot run (a required key is missing, the input does not apply, etc.)."""
 
 
 class Module:
@@ -15,15 +15,15 @@ class Module:
     title: str = ""
     description: str = ""
     inputs: tuple[str, ...] = ()
-    # claves obligatorias; si falta alguna el módulo se marca como omitido
+    # required keys; if any is missing the module is marked as skipped
     keys: tuple[str, ...] = ()
-    # claves que mejoran el resultado pero no son necesarias
+    # keys that improve the result but are not required
     optional_keys: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
     timeout: float = 60
-    # Enriquecedor: se ejecuta solo sobre cada entidad nueva que encaje, aunque no se pivote sobre ella.
+    # Enricher: runs on every new matching entity, even when it is not pivoted on.
     auto: bool = False
-    # Búsqueda a fondo: nunca entra en la investigación normal ni en el pivotado; sólo se lanza a petición.
+    # Deep search: never runs in the normal investigation or in pivoting; only launched on request.
     deep: bool = False
 
     def applies(self, entity: dict) -> bool:

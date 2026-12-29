@@ -20,7 +20,7 @@ def _gh_headers(ctx) -> dict:
 
 
 def ssh_fingerprints(text: str) -> dict[str, str]:
-    """{huella SHA256: tipo} de un fichero tipo authorized_keys."""
+    """{SHA256 fingerprint: type} from an authorized_keys-style file."""
     out = {}
     for line in (text or "").splitlines():
         parts = line.split()
@@ -39,7 +39,7 @@ def find_account(case_id: int, platform: str, user: str) -> dict | None:
     user = user.lower()
     for e in db.graph(case_id)["entities"]:
         a = e["attrs"]
-        if e["type"] == "account" and a.get("Plataforma") == platform and str(a.get("Usuario") or "").lower() == user:
+        if e["type"] == "account" and a.get("Platform") == platform and str(a.get("Username") or "").lower() == user:
             return e
     return None
 
@@ -47,9 +47,9 @@ def find_account(case_id: int, platform: str, user: str) -> dict | None:
 @register
 class GithubDeep(Module):
     name = "github_deep"
-    title = "GitHub a fondo"
-    description = ("Organizaciones, repositorios y lenguajes, cuentas enlazadas, emails de sus claves GPG y "
-                   "claves SSH (si GitLab tiene la misma clave, es la misma persona)")
+    title = "GitHub in depth"
+    description = ("Organizations, repositories and languages, linked accounts, emails from their GPG keys and "
+                   "SSH keys (if GitLab has the same key, it's the same person)")
     inputs = ("username",)
     optional_keys = ("github",)
     sources = ("api.github.com",)
@@ -58,7 +58,7 @@ class GithubDeep(Module):
         h = _gh_headers(ctx)
         st, user = await ctx.get_json(f"https://api.github.com/users/{ctx.value.strip().lstrip('@')}", headers=h)
         if st in (403, 429):
-            raise Skip("Límite de la API de GitHub alcanzado (60/hora sin clave): añade un token gratuito en Ajustes")
+            raise Skip("GitHub API limit reached (60/hour without a key): add a free token in Settings")
         if st != 200 or not isinstance(user, dict):
             return
         login = user["login"]
@@ -82,7 +82,7 @@ class GithubDeep(Module):
             langs = Counter(r["language"] for r in own if r.get("language"))
             top = sorted(own, key=lambda r: -(r.get("stargazers_count") or 0))[:6]
             attrs.update({
-                "Repos propios (últimos 100)": len(own),
+                "Own repos (latest 100)": len(own),
                 "Forks": len(repos) - len(own) or None,
                 "Estrellas recibidas": sum(r.get("stargazers_count") or 0 for r in own) or None,
                 "Lenguajes": [f"{lang} ({n})" for lang, n in langs.most_common(8)] or None,
@@ -113,18 +113,18 @@ class GithubDeep(Module):
         if st_o == 200 and isinstance(orgs, list):
             for o in orgs:
                 ctx.add("organization", f"GitHub: {o['login']}", {
-                    "Descripción": o.get("description"), "_avatar": o.get("avatar_url"),
-                    "_links": [["Abrir en GitHub", f"https://github.com/{o['login']}"]],
-                }, rel="miembro de", parent=acc, pivot=False)
+                    "Description": o.get("description"), "_avatar": o.get("avatar_url"),
+                    "_links": [["Open on GitHub", f"https://github.com/{o['login']}"]],
+                }, rel="member of", parent=acc, pivot=False)
 
         shared = set(fps) & set(ssh_fingerprints(gl_keys))
         if shared:
             url = f"https://gitlab.com/{login}"
             ctx.add("account", url, {
-                "Plataforma": "GitLab", "Usuario": login, "_links": [["Abrir perfil", url]],
-                "Verificación": "Misma clave SSH que GitHub",
-                "Claves SSH en común": sorted(shared),
-            }, rel="misma clave SSH", parent=acc, pivot=False)
+                "Platform": "GitLab", "Username": login, "_links": [["Open profile", url]],
+                "Verification": "Same SSH key as GitHub",
+                "Shared SSH keys": sorted(shared),
+            }, rel="same SSH key", parent=acc, pivot=False)
 
     @staticmethod
     async def _text(ctx, url: str) -> str:
@@ -135,7 +135,7 @@ class GithubDeep(Module):
         return r.text if r.status_code == 200 and "<html" not in r.text[:200].lower() else ""
 
 
-# ---------------------------------------------------------------- Wayback: perfiles archivados
+# ---------------------------------------------------------------- Wayback: archived profiles
 
 ARCHIVE_TARGETS = [
     ("X/Twitter", "twitter.com/{}"), ("Instagram", "instagram.com/{}/"), ("TikTok", "tiktok.com/@{}"),
@@ -146,7 +146,7 @@ ARCHIVE_TARGETS = [
 ]
 
 
-# compartido entre todos los usuarios investigados a la vez: Internet Archive limita las consultas
+# shared among all the usernames investigated at once: Internet Archive limits the queries
 _CDX_SEM = asyncio.Semaphore(4)
 
 
@@ -155,7 +155,7 @@ def _ts(ts: str) -> str:
 
 
 async def wait_for_module(ctx, module: str, limit: float = 90) -> None:
-    """Espera a que otro módulo que corre en paralelo sobre la misma entidad termine."""
+    """Waits for another module running in parallel over the same entity to finish."""
     eid = ctx.entity["id"]
 
     def running() -> bool:
@@ -176,9 +176,9 @@ async def wait_for_module(ctx, module: str, limit: float = 90) -> None:
 @register
 class WaybackProfiles(Module):
     name = "wayback_profiles"
-    title = "Perfiles archivados (Wayback)"
-    description = ("Busca copias de sus perfiles en Internet Archive: sirve para ver cuentas borradas o "
-                   "cómo eran antes")
+    title = "Archived profiles (Wayback)"
+    description = ("Looks for copies of their profiles on the Internet Archive: useful to see deleted accounts or "
+                   "how they looked before")
     inputs = ("username",)
     sources = ("web.archive.org",)
     timeout = 180
@@ -186,7 +186,7 @@ class WaybackProfiles(Module):
     async def run(self, ctx):
         u = ctx.value.strip().lstrip("@")
         if not re.fullmatch(r"[\w.\-]{2,40}", u):
-            raise Skip("El usuario tiene caracteres que no forman parte de una URL de perfil")
+            raise Skip("The username has characters that can't be part of a profile URL")
 
         async def one(platform, tpl):
             target = tpl.format(u)
@@ -212,36 +212,36 @@ class WaybackProfiles(Module):
             return platform, target, [x[0] for x in rows]
 
         results = await asyncio.gather(*(one(p, t) for p, t in ARCHIVE_TARGETS))
-        # si a la vez se están comprobando los perfiles en vivo, hay que saber cuáles existen antes de marcar
-        # una cuenta como "sólo vista en archivo"
+        # if the live profiles are being checked at the same time, we need to know which ones exist
+        # before marking an account as "only seen in the archive"
         await wait_for_module(ctx, "username_profiles")
         failed = [p for p, _, s in results if s is None]
         found = [(p, t, s) for p, t, s in results if s]
         for platform, target, stamps in found:
             first, last = stamps[0], stamps[-1]
             attrs = {
-                "Wayback: primera captura": _ts(first),
-                "Wayback: última captura": _ts(last),
+                "Wayback: first capture": _ts(first),
+                "Wayback: last capture": _ts(last),
                 "Wayback: meses con capturas": len(stamps),
-                "_links": [["Primera copia archivada", f"https://web.archive.org/web/{first}/https://{target}"],
-                           ["Última copia archivada", f"https://web.archive.org/web/{last}/https://{target}"],
-                           ["Todas las copias", f"https://web.archive.org/web/*/{target}*"]],
+                "_links": [["First archived copy", f"https://web.archive.org/web/{first}/https://{target}"],
+                           ["Last archived copy", f"https://web.archive.org/web/{last}/https://{target}"],
+                           ["All copies", f"https://web.archive.org/web/*/{target}*"]],
             }
             existing = find_account(ctx.case_id, platform, u)
             if existing:
                 ctx.enrich(attrs, existing["id"])
                 continue
             url = PROFILE_URLS.get(platform, "https://{}").format(u) if platform in PROFILE_URLS else f"https://{target}"
-            attrs.update({"Plataforma": platform, "Usuario": u,
-                          "Verificación": "Sólo vista en archivo (puede estar borrada o no se comprobó en vivo)"})
-            ctx.add("account", url, attrs, rel="archivada", pivot=False)
+            attrs.update({"Platform": platform, "Username": u,
+                          "Verification": "Only seen in the archive (may be deleted or wasn't checked live)"})
+            ctx.add("account", url, attrs, rel="archived", pivot=False)
         if failed and not found:
-            raise Skip(f"Internet Archive no respondió ({len(failed)} consultas fallidas); prueba más tarde")
-        ctx.message = f"Copias en {len(found)} plataformas" + (f": {', '.join(p for p, _, _ in found)}" if found else "") \
-            + (f" · sin respuesta: {', '.join(failed)}" if failed else "")
+            raise Skip(f"Internet Archive didn't answer ({len(failed)} failed lookups); try later")
+        ctx.message = f"Copies on {len(found)} platforms" + (f": {', '.join(p for p, _, _ in found)}" if found else "") \
+            + (f" · no answer: {', '.join(failed)}" if failed else "")
 
 
-# ---------------------------------------------------------------- menciones en foros
+# ---------------------------------------------------------------- mentions on forums
 
 def _snippet(text: str, term: str, n: int = 160) -> str:
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(text or ""))).strip()
@@ -255,15 +255,15 @@ def _snippet(text: str, term: str, n: int = 160) -> str:
 @register
 class ForumMentions(Module):
     name = "forum_mentions"
-    title = "Menciones en foros (Hacker News)"
-    description = "Comentarios y publicaciones de Hacker News que mencionan el dato, con autor, fecha y enlace"
+    title = "Forum mentions (Hacker News)"
+    description = "Hacker News comments and posts that mention the value, with author, date and link"
     inputs = ("username", "email", "person", "domain")
     sources = ("hn.algolia.com",)
 
     async def run(self, ctx):
         term = ctx.value.strip().lstrip("@")
         if len(term) < 4:
-            raise Skip("Término demasiado corto para buscar menciones sin ruido")
+            raise Skip("Term too short to search mentions without noise")
         base = "https://hn.algolia.com/api/v1/search"
         if ctx.entity["type"] == "domain":
             params = {"query": term, "restrictSearchableAttributes": "url", "tags": "story", "hitsPerPage": 50}
@@ -271,7 +271,7 @@ class ForumMentions(Module):
             params = {"query": f'"{term}"', "tags": "(comment,story)", "hitsPerPage": 50, "typoTolerance": "false"}
         st, d = await ctx.get_json(base, params=params)
         if st != 200 or not isinstance(d, dict):
-            raise RuntimeError(f"Hacker News respondió {st}")
+            raise RuntimeError(f"Hacker News answered {st}")
         hits = []
         for h in d.get("hits") or []:
             text = " ".join(str(h.get(k) or "") for k in ("comment_text", "story_text", "title", "url"))
@@ -291,12 +291,12 @@ class ForumMentions(Module):
             lines.append(f"{date} · {h.get('author')}: {what}")
             links.append([f"HN {date} · {h.get('author')}", item])
         authors = Counter(h.get("author") for h in hits if h.get("author"))
-        ctx.message = f"{d.get('nbHits') or len(hits)} menciones en Hacker News"
+        ctx.message = f"{d.get('nbHits') or len(hits)} mentions on Hacker News"
         ctx.enrich({
             "Menciones en Hacker News": d.get("nbHits") or len(hits),
             "Menciones recientes (HN)": lines,
-            "Quién lo menciona más (HN)": [f"{a} ({n})" for a, n in authors.most_common(5)] if len(authors) > 1 else None,
-            "Primera mención (HN)": min((h.get("created_at") or "")[:10] for h in hits),
+            "Who mentions it most (HN)": [f"{a} ({n})" for a, n in authors.most_common(5)] if len(authors) > 1 else None,
+            "First mention (HN)": min((h.get("created_at") or "")[:10] for h in hits),
             "_links": links[:8],
         })
         ctx.found += len(hits)

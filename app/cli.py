@@ -36,7 +36,7 @@ async def _run_scan(args: argparse.Namespace) -> int:
         payload, _, fname = export_case_format(case["id"], args.export)
         out = Path(args.out or fname)
         out.write_bytes(payload)
-        print(f"Exportado a {out}")
+        print(f"Exported to {out}")
     return 0
 
 
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="osinthunter", description="OsintHunter v2.0 CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_scan = sub.add_parser("scan", help="Escanea un objetivo")
+    p_scan = sub.add_parser("scan", help="Scan a target")
     p_scan.add_argument("value")
     p_scan.add_argument("--case", default=None)
     p_scan.add_argument("--depth", type=int, default=0)
@@ -52,15 +52,15 @@ def main(argv: list[str] | None = None) -> int:
     p_scan.add_argument("--export", default=None)
     p_scan.add_argument("--out", default=None)
 
-    p_search = sub.add_parser("search", help="Búsqueda global FTS5")
+    p_search = sub.add_parser("search", help="Global FTS5 search")
     p_search.add_argument("query")
 
-    p_exp = sub.add_parser("export", help="Exporta un caso")
+    p_exp = sub.add_parser("export", help="Export a case")
     p_exp.add_argument("case_id", type=int)
     p_exp.add_argument("fmt")
     p_exp.add_argument("--out", default=None)
 
-    p_ds = sub.add_parser("datasets", help="Busca en datasets locales")
+    p_ds = sub.add_parser("datasets", help="Search local datasets")
     p_ds.add_argument("query")
 
     args = parser.parse_args(argv)

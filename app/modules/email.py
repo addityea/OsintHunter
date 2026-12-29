@@ -38,10 +38,10 @@ async def disposable_domains(http: httpx.AsyncClient) -> set[str]:
 @register
 class EmailBasics(Module):
     name = "email_basics"
-    title = "Análisis del email"
-    description = "Valida el dominio (MX), detecta proveedores gratuitos y desechables y extrae dominio y posible usuario."
+    title = "Email analysis"
+    description = "Validates the domain (MX), detects free and disposable providers and extracts domain and possible username."
     inputs = ("email",)
-    sources = ("DNS", "Lista de dominios desechables")
+    sources = ("DNS", "Disposable domain list")
 
     async def run(self, ctx):
         local, _, domain = ctx.value.partition("@")
@@ -59,23 +59,23 @@ class EmailBasics(Module):
                 provider = name
                 break
         ctx.enrich({
-            "Dominio": domain,
-            "Acepta correo (MX)": "Sí" if mx_hosts else "No: el dominio no tiene servidores de correo",
-            "Servidores MX": mx_hosts,
-            "Proveedor de correo": provider,
-            "Tipo": "Desechable/temporal" if disposable else ("Proveedor gratuito" if free else "Dominio propio/corporativo"),
+            "Domain": domain,
+            "Accepts mail (MX)": "Yes" if mx_hosts else "No: the domain has no mail servers",
+            "MX servers": mx_hosts,
+            "Mail provider": provider,
+            "Type": "Disposable/temporary" if disposable else ("Free provider" if free else "Own/corporate domain"),
         })
         if not free and not disposable:
-            ctx.add("domain", domain, rel="dominio")
+            ctx.add("domain", domain, rel="domain")
         if len(local) >= 3:
-            ctx.add("username", local.split("+")[0], {"Origen": "Parte local del email"}, rel="posible usuario")
+            ctx.add("username", local.split("+")[0], {"Origin": "Local part of the email"}, rel="possible user")
 
 
 @register
 class Gravatar(Module):
     name = "gravatar"
     title = "Gravatar"
-    description = "Perfil público asociado al email: nombre, foto, ubicación y cuentas verificadas."
+    description = "Public profile linked to the email: name, photo, location and verified accounts."
     inputs = ("email",)
     sources = ("Gravatar",)
 
@@ -90,11 +90,11 @@ class Gravatar(Module):
                 "user": d.get("display_name"),
                 "url": d["profile_url"],
                 "attrs": {
-                    "Nombre": d.get("display_name"),
+                    "Name": d.get("display_name"),
                     "Bio": d.get("description"),
-                    "Puesto": d.get("job_title"),
-                    "Empresa": d.get("company"),
-                    "Pronombres": d.get("pronouns"),
+                    "Job title": d.get("job_title"),
+                    "Company": d.get("company"),
+                    "Pronouns": d.get("pronouns"),
                     "_avatar": d.get("avatar_url"),
                 },
                 "name": d.get("display_name"),
@@ -108,14 +108,14 @@ class Gravatar(Module):
         if st != 200 or not entry:
             r = await ctx.http.get(f"https://gravatar.com/avatar/{md5}?d=404&s=200")
             if r.status_code == 200:
-                ctx.enrich({"Gravatar": "Tiene foto de perfil", "_avatar": f"https://gravatar.com/avatar/{md5}?s=200"})
+                ctx.enrich({"Gravatar": "Has a profile photo", "_avatar": f"https://gravatar.com/avatar/{md5}?s=200"})
             return
         name = (entry.get("name") or {}).get("formatted") or entry.get("displayName")
         add_profile(ctx, {
             "platform": "Gravatar",
             "user": entry.get("preferredUsername"),
             "url": entry.get("profileUrl") or f"https://gravatar.com/{md5}",
-            "attrs": {"Nombre": name, "Bio": _txt(entry.get("aboutMe")), "_avatar": entry.get("thumbnailUrl")},
+            "attrs": {"Name": name, "Bio": _txt(entry.get("aboutMe")), "_avatar": entry.get("thumbnailUrl")},
             "name": name,
             "location": entry.get("currentLocation"),
             "urls": [a.get("url") for a in entry.get("accounts") or []] + [u.get("value") for u in entry.get("urls") or []],
@@ -125,8 +125,8 @@ class Gravatar(Module):
 @register
 class XposedOrNot(Module):
     name = "xposedornot"
-    title = "Filtraciones (XposedOrNot)"
-    description = "Comprueba si el email aparece en brechas de datos públicas y qué tipo de datos se filtraron."
+    title = "Breaches (XposedOrNot)"
+    description = "Checks whether the email appears in public data breaches and what kind of data leaked."
     inputs = ("email",)
     sources = ("XposedOrNot",)
 
@@ -137,25 +137,25 @@ class XposedOrNot(Module):
         exposed = d.get("ExposedBreaches") or {}
         details = exposed.get("breaches_details") or []
         for b in details:
-            ctx.add("breach", b.get("breach") or "Desconocida", {
-                "Fecha": b.get("xposed_date"),
-                "Datos expuestos": [x.strip() for x in (b.get("xposed_data") or "").split(";") if x.strip()],
-                "Registros": b.get("xposed_records"),
-                "Dominio": b.get("domain"),
-                "Sector": b.get("industry"),
-                "Riesgo contraseña": b.get("password_risk"),
-                "Descripción": b.get("details"),
+            ctx.add("breach", b.get("breach") or "Unknown", {
+                "Date": b.get("xposed_date"),
+                "Exposed data": [x.strip() for x in (b.get("xposed_data") or "").split(";") if x.strip()],
+                "Records": b.get("xposed_records"),
+                "Domain": b.get("domain"),
+                "Industry": b.get("industry"),
+                "Password risk": b.get("password_risk"),
+                "Description": b.get("details"),
                 "_avatar": b.get("logo"),
-            }, rel="aparece en", pivot=False)
+            }, rel="appears in", pivot=False)
         metrics = d.get("BreachMetrics") or {}
         risk = (metrics.get("risk") or [{}])[0] if isinstance(metrics.get("risk"), list) else {}
         if details:
-            ctx.enrich({"Filtraciones": len(details), "Riesgo (XposedOrNot)": risk.get("risk_label")})
+            ctx.enrich({"Breaches": len(details), "Risk (XposedOrNot)": risk.get("risk_label")})
 
 
 # ---------------------------------------------------------------------------
-# ¿En qué servicios está registrado el email? Sólo endpoints que NO avisan al dueño
-# (nada de "recuperar contraseña"). Cada uno devuelve (existe: bool | None, extras).
+# Which services is the email registered on? Only endpoints that DON'T alert the
+# owner (nothing like "forgot password"). Each one returns (exists: bool | None, extras).
 # ---------------------------------------------------------------------------
 
 
@@ -184,7 +184,7 @@ async def c_duolingo(http, em):
     if not users:
         return False, {}
     u = users[0]
-    return True, {"Usuario": u.get("username"), "Nombre": u.get("name")}
+    return True, {"Username": u.get("username"), "Name": u.get("name")}
 
 
 async def c_chesscom(http, em):
@@ -213,7 +213,7 @@ async def c_microsoft(http, em):
         return None, {}
     res = d.get("IfExistsResult")
     if res in (0, 5, 6):
-        return True, {"Tipo": "Cuenta corporativa federada" if res in (5, 6) else "Cuenta Microsoft / Office 365"}
+        return True, {"Type": "Federated corporate account" if res in (5, 6) else "Microsoft / Office 365 account"}
     return (False if res == 1 else None), {}
 
 
@@ -233,12 +233,12 @@ async def c_adobe(http, em):
     if not d:
         return False, {}
     acc = d[0]
-    kinds = {"individual": "Personal", "enterprise": "Empresa", "federated": "Empresa (federada)"}
-    login = {"password": "contraseña", "google": "Google", "apple": "Apple", "facebook": "Facebook", "otp": "código por email"}
+    kinds = {"individual": "Personal", "enterprise": "Company", "federated": "Company (federated)"}
+    login = {"password": "password", "google": "Google", "apple": "Apple", "facebook": "Facebook", "otp": "code by email"}
     methods = [login.get(m.get("id"), m.get("id")) for m in acc.get("authenticationMethods") or [] if m.get("id")]
-    return True, {"Tipo": kinds.get(acc.get("type"), acc.get("type")),
-                  "Inicio de sesión": ", ".join(methods) or None,
-                  "Incluye": "Behance, Photoshop, Acrobat y demás servicios de Adobe"}
+    return True, {"Type": kinds.get(acc.get("type"), acc.get("type")),
+                  "Sign-in": ", ".join(methods) or None,
+                  "Includes": "Behance, Photoshop, Acrobat and other Adobe services"}
 
 
 async def c_freelancer(http, em):
@@ -254,7 +254,7 @@ async def c_snapchat(http, em):
     d = _json(r) if r.status_code == 200 else None
     if not isinstance(d, dict) or "account_type" not in d:
         return None, {}
-    return True, {"Tipo": "Snapchat con Bitmoji" if d["account_type"] == "bitmoji" else d["account_type"]}
+    return True, {"Type": "Snapchat with Bitmoji" if d["account_type"] == "bitmoji" else d["account_type"]}
 
 
 async def c_mewe(http, em):
@@ -298,9 +298,9 @@ async def c_vrbo(http, em):
         return None, {}
     if types == ["SIGNUP"]:
         return False, {}
-    login = {"LOGIN_UMS": "contraseña", "LOGIN_GOOGLE": "Google", "LOGIN_APPLE": "Apple", "LOGIN_FACEBOOK": "Facebook"}
-    return True, {"Inicio de sesión": ", ".join(login.get(t, t) for t in types),
-                  "Incluye": "Cuenta compartida con Expedia y Hotels.com"}
+    login = {"LOGIN_UMS": "password", "LOGIN_GOOGLE": "Google", "LOGIN_APPLE": "Apple", "LOGIN_FACEBOOK": "Facebook"}
+    return True, {"Sign-in": ", ".join(login.get(t, t) for t in types),
+                  "Includes": "Account shared with Expedia and Hotels.com"}
 
 
 async def c_kahoot(http, em):
@@ -318,7 +318,7 @@ async def c_disney(http, em):
     r = await http.post(f"{base}/guest-flow?langPref=es-CL", json={"email": em}, headers={"Authorization": f"APIKEY {key}"})
     flow = (((_json(r) or {}).get("data") or {}).get("guestFlow")) if r.status_code == 200 else None
     found = {"LOGIN_FLOW": True, "REGISTRATION_FLOW": False}.get(flow)
-    return found, ({"Incluye": "Disney+, ESPN y demás servicios de Disney"} if found else {})
+    return found, ({"Includes": "Disney+, ESPN and other Disney services"} if found else {})
 
 
 async def c_deezer(http, em):
@@ -622,8 +622,8 @@ ADULT_EMAIL_CHECKS = {"XVideos": c_xvideos}
 @register
 class EmailAccounts(Module):
     name = "email_accounts"
-    title = "Servicios donde está registrado"
-    description = "Comprueba en qué servicios hay una cuenta con este email, sin enviar ningún aviso a su dueño."
+    title = "Services where it's registered"
+    description = "Checks which services have an account with this email, without notifying its owner."
     inputs = ("email",)
     sources = tuple(EMAIL_CHECKS)
     timeout = 75
@@ -651,24 +651,24 @@ class EmailAccounts(Module):
                 no.append(name)
                 continue
             yes.append(name)
-            attrs = {"Plataforma": name, "Registro": "Email registrado",
-                     "Verificación": "Registro confirmado (contrastado con un email inventado)",
-                     **{k: v for k, v in extra.items() if k not in ("Usuario",)}}
-            if extra.get("Usuario"):
-                attrs["Usuario"] = extra["Usuario"]
-            acc = ctx.add("account", f"{name} · {email}", attrs, rel="registrado en", pivot=False)
-            if extra.get("Usuario") and acc:
-                ctx.add("username", extra["Usuario"], rel=f"usuario en {name}", parent=acc)
-        ctx.enrich({"Registrado en": yes, "No registrado en": no})
-        ctx.message = (f"Registrado en {len(yes)}: {', '.join(yes) or '—'}"
-                       + (f" · sin respuesta fiable: {', '.join(unknown)}" if unknown else ""))
+            attrs = {"Platform": name, "Registration": "Email registered",
+                     "Verification": "Registration confirmed (checked against a made-up email)",
+                     **{k: v for k, v in extra.items() if k not in ("Username",)}}
+            if extra.get("Username"):
+                attrs["Username"] = extra["Username"]
+            acc = ctx.add("account", f"{name} · {email}", attrs, rel="registered at", pivot=False)
+            if extra.get("Username") and acc:
+                ctx.add("username", extra["Username"], rel=f"user on {name}", parent=acc)
+        ctx.enrich({"Registered on": yes, "Not registered on": no})
+        ctx.message = (f"Registered on {len(yes)}: {', '.join(yes) or '—'}"
+                       + (f" · no reliable answer: {', '.join(unknown)}" if unknown else ""))
 
 
 @register
 class HIBP(Module):
     name = "hibp"
     title = "Have I Been Pwned"
-    description = "Brechas en las que aparece el email según HIBP (requiere clave de pago)."
+    description = "Breaches where the email appears according to HIBP (requires a paid key)."
     inputs = ("email",)
     keys = ("hibp",)
     sources = ("Have I Been Pwned",)
@@ -683,20 +683,20 @@ class HIBP(Module):
         r.raise_for_status()
         for b in r.json():
             ctx.add("breach", b.get("Title") or b.get("Name"), {
-                "Fecha": b.get("BreachDate"),
-                "Datos expuestos": b.get("DataClasses"),
-                "Registros": b.get("PwnCount"),
-                "Dominio": b.get("Domain"),
-                "Descripción": _txt(b.get("Description")),
+                "Date": b.get("BreachDate"),
+                "Exposed data": b.get("DataClasses"),
+                "Records": b.get("PwnCount"),
+                "Domain": b.get("Domain"),
+                "Description": _txt(b.get("Description")),
                 "_avatar": b.get("LogoPath"),
-            }, rel="aparece en", pivot=False)
+            }, rel="appears in", pivot=False)
 
 
 @register
 class HunterVerify(Module):
     name = "hunter_verify"
-    title = "Hunter.io verificador"
-    description = "Comprueba si el buzón existe y cuántas fuentes web publican el email."
+    title = "Hunter.io verifier"
+    description = "Checks whether the mailbox exists and how many web sources publish the email."
     inputs = ("email",)
     keys = ("hunter",)
     sources = ("Hunter.io",)
@@ -707,26 +707,25 @@ class HunterVerify(Module):
         )
         data = (d or {}).get("data") if isinstance(d, dict) else None
         if st != 200 or not data:
-            ctx.message = f"Hunter respondió {st}"
+            ctx.message = f"Hunter answered {st}"
             return
         ctx.enrich({
-            "Hunter: estado": data.get("status"),
-            "Hunter: puntuación": data.get("score"),
-            "Hunter: SMTP válido": data.get("smtp_check"),
-            "Hunter: acepta todo": data.get("accept_all"),
+            "Hunter: status": data.get("status"),
+            "Hunter: score": data.get("score"),
+            "Hunter: valid SMTP": data.get("smtp_check"),
+            "Hunter: accept-all": data.get("accept_all"),
         })
         for s in data.get("sources") or []:
             if s.get("uri"):
-                ctx.add("url", s["uri"], {"Visto": s.get("last_seen_on"), "_links": [["Abrir", s["uri"]]]},
-                        rel="publicado en", pivot=False)
-
+                ctx.add("url", s["uri"], {"Seen": s.get("last_seen_on"), "_links": [["Open", s["uri"]]]},
+                        rel="published at", pivot=False)
 
 
 @register
 class PgpKeys(Module):
     name = "pgp_keys"
-    title = "Llaves PGP públicas (OpenPGP)"
-    description = "Busca llaves PGP públicas asociadas al email en keys.openpgp.org."
+    title = "Public PGP keys (OpenPGP)"
+    description = "Looks for public PGP keys associated with the email on keys.openpgp.org."
     inputs = ("email",)
     sources = ("keys.openpgp.org",)
 
@@ -736,21 +735,21 @@ class PgpKeys(Module):
         r = await ctx.http.get(url)
         if r.status_code == 200 and "BEGIN PGP PUBLIC KEY BLOCK" in r.text:
             ctx.enrich({
-                "PGP": "Llave pública encontrada",
-                "_links": [["Descargar llave PGP", url]],
+                "PGP": "Public key found",
+                "_links": [["Download PGP key", url]],
             })
-            ctx.message = "Llave PGP pública encontrada"
+            ctx.message = "Public PGP key found"
         elif r.status_code == 404:
-            ctx.message = "Sin llave PGP pública"
+            ctx.message = "No public PGP key"
         else:
-            ctx.message = f"OpenPGP respondió {r.status_code}"
+            ctx.message = f"OpenPGP answered {r.status_code}"
 
 
 @register
 class HudsonRock(Module):
     name = "hudsonrock"
     title = "HudsonRock Infostealers"
-    description = "Consulta gratuita en Cavalier (HudsonRock) para detectar exposición en infostealers."
+    description = "Free lookup on Cavalier (HudsonRock) to detect infostealer exposure."
     inputs = ("email",)
     sources = ("HudsonRock Cavalier",)
 
@@ -760,15 +759,15 @@ class HudsonRock(Module):
             params={"email": ctx.value},
         )
         if st != 200 or not isinstance(data, dict):
-            ctx.message = f"HudsonRock respondió {st}"
+            ctx.message = f"HudsonRock answered {st}"
             return
         stealers = data.get("stealers") or []
         if not stealers:
-            ctx.message = "Sin exposición detectada en infostealers"
+            ctx.message = "No infostealer exposure detected"
             return
         ctx.enrich({
             "Infostealers": len(stealers),
-            "Última infección": stealers[0].get("date_compromised") if isinstance(stealers[0], dict) else None,
+            "Latest infection": stealers[0].get("date_compromised") if isinstance(stealers[0], dict) else None,
         })
         for s in stealers[:5]:
             if isinstance(s, dict):
@@ -776,21 +775,21 @@ class HudsonRock(Module):
                     "breach",
                     f"Infostealer: {s.get('stealer_family') or s.get('operating_system') or 'Cavalier'}",
                     {
-                        "Fecha": s.get("date_compromised"),
-                        "Equipo": s.get("computer_name"),
+                        "Date": s.get("date_compromised"),
+                        "Computer": s.get("computer_name"),
                         "IP": s.get("ip"),
                     },
-                    rel="comprometido en",
+                    rel="breached at",
                     pivot=False,
                 )
-        ctx.message = f"{len(stealers)} registros de infostealer"
+        ctx.message = f"{len(stealers)} infostealer records"
 
 
 @register
 class EmailDnsAuth(Module):
     name = "email_dns_auth"
-    title = "Autenticación DNS del dominio (SPF/DMARC/DKIM)"
-    description = "Inspecciona registros SPF, DMARC y selectores DKIM comunes del dominio del email."
+    title = "Domain DNS authentication (SPF/DMARC/DKIM)"
+    description = "Inspects the email domain's SPF, DMARC and common DKIM selector records."
     inputs = ("email",)
     sources = ("DNS TXT",)
 
@@ -829,8 +828,8 @@ class EmailDnsAuth(Module):
                 pass
 
         ctx.enrich({
-            "SPF": spf or "No encontrado",
-            "DMARC": dmarc or "No encontrado",
-            "DKIM selectores": ", ".join(dkim_found) if dkim_found else "Ninguno común",
+            "SPF": spf or "Not found",
+            "DMARC": dmarc or "Not found",
+            "DKIM selectors": ", ".join(dkim_found) if dkim_found else "None of the common ones",
         })
-        ctx.message = f"SPF: {'sí' if spf else 'no'} · DMARC: {'sí' if dmarc else 'no'} · DKIM: {len(dkim_found)}"
+        ctx.message = f"SPF: {'yes' if spf else 'no'} · DMARC: {'yes' if dmarc else 'no'} · DKIM: {len(dkim_found)}"

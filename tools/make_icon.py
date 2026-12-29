@@ -1,4 +1,4 @@
-"""Genera build/osinthunter.ico (una mira naranja sobre fondo negro) para el ejecutable."""
+"""Generates build/osinthunter.ico (an orange crosshair on a black background) for the executable."""
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -18,4 +18,4 @@ d.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(255, 176, 102, 255))
 for x0, y0, x1, y1 in ((c - 8, 24, c + 8, 72), (c - 8, S - 72, c + 8, S - 24), (24, c - 8, 72, c + 8), (S - 72, c - 8, S - 24, c + 8)):
     d.rounded_rectangle((x0, y0, x1, y1), radius=8, fill=ORANGE)
 img.save(out, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-print(f"Icono: {out}")
+print(f"Icon: {out}")

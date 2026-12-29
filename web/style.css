@@ -148,9 +148,9 @@ tr:hover td { background: var(--panel2); cursor: pointer; }
 .tl-what { font-size: 13px; }
 .tl-what .muted { font-size: 12px; }
 .conf { display: inline-block; border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 600; color: #16161e; margin-left: 4px; }
-.conf.Alta { background: var(--ok); }
-.conf.Media { background: var(--warn); }
-.conf.Baja { background: var(--err); }
+.conf.High { background: var(--ok); }
+.conf.Medium { background: var(--warn); }
+.conf.Low { background: var(--err); }
 .selbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; align-items: center;
   background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 10px; box-shadow: 0 6px 24px -6px #000, 0 0 18px -8px var(--glow); font-size: 13px; }
 .selbar #selCount { font-weight: 700; color: var(--accent-hi); }
@@ -297,9 +297,9 @@ dialog h3 { margin: 18px 0 4px; font-family: var(--display); letter-spacing: .5p
   border-radius: 99px; overflow: hidden; margin: 4px 0 8px;
 }
 .conf-meter-fill { height: 100%; border-radius: 99px; transition: width .2s ease-out; }
-.conf-meter-fill.Alta { background: linear-gradient(90deg, #587c3f, var(--ok)); box-shadow: 0 0 8px rgba(92, 194, 106, .35); }
-.conf-meter-fill.Media { background: linear-gradient(90deg, #8a6d30, var(--warn)); box-shadow: 0 0 8px rgba(224, 175, 104, .3); }
-.conf-meter-fill.Baja { background: linear-gradient(90deg, #9e3a48, var(--err)); }
+.conf-meter-fill.High { background: linear-gradient(90deg, #587c3f, var(--ok)); box-shadow: 0 0 8px rgba(92, 194, 106, .35); }
+.conf-meter-fill.Medium { background: linear-gradient(90deg, #8a6d30, var(--warn)); box-shadow: 0 0 8px rgba(224, 175, 104, .3); }
+.conf-meter-fill.Low { background: linear-gradient(90deg, #9e3a48, var(--err)); }
 
 details.det-sec {
   margin-top: 12px; border: 1px solid var(--border); border-radius: 7px;
@@ -493,9 +493,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .ach-table th, .ach-table td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: middle; }
 .ach-table select { padding: 3px 6px; font-size: 12px; width: 64px; }
 .sev-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
-.sev-alta { background: rgba(247,118,142,.22); color: #f7768e; border: 1px solid rgba(247,118,142,.5); }
-.sev-media { background: rgba(224,175,104,.2); color: #e0af68; border: 1px solid rgba(224,175,104,.5); }
-.sev-baja { background: rgba(158,206,106,.2); color: #9ece6a; border: 1px solid rgba(158,206,106,.45); }
+.sev-high { background: rgba(247,118,142,.22); color: #f7768e; border: 1px solid rgba(247,118,142,.5); }
+.sev-medium { background: rgba(224,175,104,.2); color: #e0af68; border: 1px solid rgba(224,175,104,.5); }
+.sev-low { background: rgba(158,206,106,.2); color: #9ece6a; border: 1px solid rgba(158,206,106,.45); }
 .diff-pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-family: Consolas, monospace; font-size: 11px; max-height: 300px; overflow: auto; white-space: pre-wrap; }
 .clue-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
 .clue-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); cursor: pointer; color: var(--muted); }

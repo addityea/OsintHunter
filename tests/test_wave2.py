@@ -48,8 +48,8 @@ class Wave2Tests(unittest.TestCase):
         e1, _ = self.db.upsert_entity(self.c1, "person", "Alice W2", {"created_at": "2026-01-15T14:30:00Z"})
         e2, _ = self.db.upsert_entity(self.c1, "username", "alice_u", {"Bio": "Python OSINT developer"})
         e3, _ = self.db.upsert_entity(self.c1, "username", "alice_b", {"Bio": "Python OSINT researcher"})
-        self.db.add_edge(self.c1, e1["id"], e2["id"], "usa", "test")
-        self.db.add_edge(self.c1, e1["id"], e3["id"], "usa", "test")
+        self.db.add_edge(self.c1, e1["id"], e2["id"], "uses", "test")
+        self.db.add_edge(self.c1, e1["id"], e3["id"], "uses", "test")
 
         intel = analyze_graph(self.c1)
         self.assertEqual(intel["nodes"], 3)

@@ -10,7 +10,7 @@ async def capture_url(case_id: int, entity_id: str, url: str) -> dict[str, Any]:
     try:
         from playwright.async_api import async_playwright  # type: ignore
     except ImportError:
-        return {"ok": False, "error": "Playwright no instalado"}
+        return {"ok": False, "error": "Playwright not installed"}
 
     try:
         async with async_playwright() as p:

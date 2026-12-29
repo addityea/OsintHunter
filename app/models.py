@@ -1,29 +1,29 @@
 import ipaddress
 import re
 
-# tipo -> (nombre visible, color, forma en el grafo, ¿se puede investigar directamente?)
+# type -> (display label, color, graph shape, can it be searched directly?)
 ENTITY_TYPES: dict[str, dict] = {
-    "username": {"label": "Usuario", "color": "#7aa2f7", "shape": "ellipse", "input": True},
+    "username": {"label": "User", "color": "#7aa2f7", "shape": "ellipse", "input": True},
     "email": {"label": "Email", "color": "#e0af68", "shape": "round-rectangle", "input": True},
-    "phone": {"label": "Teléfono", "color": "#9ece6a", "shape": "round-rectangle", "input": True},
-    "person": {"label": "Persona", "color": "#f7768e", "shape": "ellipse", "input": True},
-    "domain": {"label": "Dominio", "color": "#bb9af7", "shape": "hexagon", "input": True},
+    "phone": {"label": "Phone", "color": "#9ece6a", "shape": "round-rectangle", "input": True},
+    "person": {"label": "Person", "color": "#f7768e", "shape": "ellipse", "input": True},
+    "domain": {"label": "Domain", "color": "#bb9af7", "shape": "hexagon", "input": True},
     "ip": {"label": "IP", "color": "#ff9e64", "shape": "diamond", "input": True},
     "url": {"label": "URL", "color": "#9aa5ce", "shape": "round-tag", "input": True},
     "hash": {"label": "Hash", "color": "#787c99", "shape": "rectangle", "input": True},
-    "crypto": {"label": "Cripto", "color": "#ffd76e", "shape": "octagon", "input": True},
+    "crypto": {"label": "Crypto", "color": "#ffd76e", "shape": "octagon", "input": True},
     "rut": {"label": "RUT", "color": "#c0caf5", "shape": "round-pentagon", "input": True},
-    "plate": {"label": "Patente", "color": "#a9b1d6", "shape": "cut-rectangle", "input": False},
-    "account": {"label": "Cuenta", "color": "#2ac3de", "shape": "round-rectangle", "input": False},
-    "location": {"label": "Ubicación", "color": "#73daca", "shape": "triangle", "input": False},
-    "organization": {"label": "Organización", "color": "#7890b8", "shape": "barrel", "input": False},
+    "plate": {"label": "License plate", "color": "#a9b1d6", "shape": "cut-rectangle", "input": False},
+    "account": {"label": "Account", "color": "#2ac3de", "shape": "round-rectangle", "input": False},
+    "location": {"label": "Location", "color": "#73daca", "shape": "triangle", "input": False},
+    "organization": {"label": "Organization", "color": "#7890b8", "shape": "barrel", "input": False},
     "asn": {"label": "ASN", "color": "#8a7bbf", "shape": "barrel", "input": False},
-    "breach": {"label": "Filtración", "color": "#db4b4b", "shape": "star", "input": False},
-    "image": {"label": "Imagen", "color": "#7dcfff", "shape": "rectangle", "input": False},
-    "document": {"label": "Documento", "color": "#b6d99a", "shape": "rectangle", "input": False},
+    "breach": {"label": "Data breach", "color": "#db4b4b", "shape": "star", "input": False},
+    "image": {"label": "Image", "color": "#7dcfff", "shape": "rectangle", "input": False},
+    "document": {"label": "Document", "color": "#b6d99a", "shape": "rectangle", "input": False},
 }
 
-# Tipos que el pivotado automático (profundidad > 0) vuelve a investigar.
+# Types that automatic pivoting (depth > 0) searches again.
 AUTO_PIVOT_TYPES = {"username", "email", "phone", "domain", "ip", "crypto", "rut"}
 
 _RUT = re.compile(r"^\d{1,2}(?:\.\d{3}){2}-?[\dkK]$|^\d{7,8}-[\dkK]$")
@@ -70,7 +70,7 @@ def detect_type(value: str) -> str:
 
     if _RUT.match(v):
         return "rut"
-    # sin separadores sólo en mayúsculas, para no confundir con usuarios tipo «abcd12»
+    # without separators only in upper case, to avoid confusing them with usernames like «abcd12»
     if plate_kind(v) and (_PLATE_SEP.match(v) or (v.isupper() and re.fullmatch(r"[A-Z]{4}\d{2}|[A-Z]{2}\d{4}", v))):
         return "plate"
     digits = re.sub(r"\D", "", v)
@@ -121,11 +121,11 @@ def entity_id(etype: str, value: str) -> str:
 
 def display_label(etype: str, value: str, attrs: dict) -> str:
     if etype == "account":
-        platform = attrs.get("Plataforma") or ""
-        user = attrs.get("Usuario") or ""
+        platform = attrs.get("Platform") or ""
+        user = attrs.get("Username") or ""
         if platform:
             return f"{platform}: {user}" if user else platform
-    if etype == "asn" and attrs.get("Organización"):
+    if etype == "asn" and attrs.get("Organization"):
         return f"{value} {attrs['Organización']}"
     if etype == "image" and attrs.get("Archivo"):
         return attrs["Archivo"]

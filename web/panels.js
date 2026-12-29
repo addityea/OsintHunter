@@ -35,8 +35,8 @@
   function noCaseHtml(title) {
     return `<div class="calm-wrap"><div class="card" style="text-align:center;padding:32px">
       <h3 style="margin:0 0 6px;color:var(--accent-hi)">${esc(title)}</h3>
-      <p class="muted">Aún no tienes un caso abierto. Crea o selecciona uno arriba para empezar.</p>
-      <div style="margin-top:8px"><button type="button" class="primary" onclick="document.getElementById('newCaseBtn')?.click()">+ Crear caso nuevo</button></div>
+      <p class="muted">You don't have an open case yet. Create or select one above to get started.</p>
+      <div style="margin-top:8px"><button type="button" class="primary" onclick="document.getElementById('newCaseBtn')?.click()">+ Create new case</button></div>
     </div></div>`;
   }
 
@@ -45,7 +45,7 @@
   let globalSubTab = "cases";
   let aiHistory = [];
 
-  // Mapa de vistas a su botón principal en los 6 espacios del rail
+  // Map of views to their main button in the 6 rail spaces
   const VIEW_TO_RAIL = {
     graph: "graph",
     list: "list",
@@ -65,15 +65,15 @@
     if (view === "list" || view === "compare" || view === "notes") {
       sub.classList.remove("hidden");
       sub.innerHTML = `<div class="sub-pills">
-        <button class="sub-pill ${view === "list" ? "active" : ""}" data-subview="list">📋 Tabla de entidades</button>
-        <button class="sub-pill ${view === "compare" ? "active" : ""}" data-subview="compare">⚖ Comparar 2 nodos</button>
-        <button class="sub-pill ${view === "notes" ? "active" : ""}" data-subview="notes">📝 Notas del caso</button>
+        <button class="sub-pill ${view === "list" ? "active" : ""}" data-subview="list">📋 Entity table</button>
+        <button class="sub-pill ${view === "compare" ? "active" : ""}" data-subview="compare">⚖ Compare 2 nodes</button>
+        <button class="sub-pill ${view === "notes" ? "active" : ""}" data-subview="notes">📝 Case notes</button>
       </div>`;
     } else if (view === "map" || view === "timeline") {
       sub.classList.remove("hidden");
       sub.innerHTML = `<div class="sub-pills">
-        <button class="sub-pill ${view === "map" ? "active" : ""}" data-subview="map">🗺 Mapa geográfico</button>
-        <button class="sub-pill ${view === "timeline" ? "active" : ""}" data-subview="timeline">⏱ Cronología y Horario</button>
+        <button class="sub-pill ${view === "map" ? "active" : ""}" data-subview="map">🗺 Geographic map</button>
+        <button class="sub-pill ${view === "timeline" ? "active" : ""}" data-subview="timeline">⏱ Timeline & Hours</button>
       </div>`;
     } else {
       sub.classList.add("hidden");
@@ -84,7 +84,7 @@
 
   function switchView(view) {
     if (view === "watch") {
-      // Unificado limpiamente dentro de Lab -> OPSEC & Vigía
+      // Cleanly unified inside Lab -> Watch & OPSEC
       currentView = "lab";
       currentRailGroup = "lab";
       $$("#navRail .rail-btn[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === "lab"));
@@ -153,7 +153,7 @@
     });
   }
 
-  // Pill único y silencioso de estado del sistema
+  // Single quiet system-status pill
   async function refreshLeds() {
     try {
       const st = await api("/api/system/status");
@@ -163,16 +163,16 @@
       const txt = $("#sysLedText");
       if (!pill || !txt) return;
       const parts = [];
-      if (st.ollama) parts.push("IA lista");
+      if (st.ollama) parts.push("AI ready");
       if (st.tor) parts.push("Tor");
-      if (watchOn) parts.push("Vigía");
+      if (watchOn) parts.push("Watch");
       pill.classList.toggle("on", parts.length > 0 || !!st.curl_cffi);
       txt.textContent = parts.length ? parts.join(" · ") : "Local";
-      pill.title = `curl_cffi: ${st.curl_cffi ? "activo" : "no"} · OCR: ${st.rapidocr ? "activo" : "no"} · Ollama: ${st.ollama ? "activo" : "apagado"} · Tor: ${st.tor ? "activo" : "apagado"} · Vigía: ${watchOn ? "activa" : "inactiva"}`;
+      pill.title = `curl_cffi: ${st.curl_cffi ? "on" : "off"} · OCR: ${st.rapidocr ? "on" : "off"} · Ollama: ${st.ollama ? "on" : "off"} · Tor: ${st.tor ? "on" : "off"} · Watch: ${watchOn ? "on" : "off"}`;
     } catch (_) {}
   }
 
-  // Heatmap en Cronología
+  // Heatmap in Timeline
   async function loadHeatmap() {
     const cid = currentCaseId();
     const box = $("#heatmapBox");
@@ -186,17 +186,17 @@
         box.innerHTML = "";
         return;
       }
-      const days = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+      const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       const off = typeof hm.estimated_utc_offset === "number" ? `UTC${hm.estimated_utc_offset >= 0 ? "+" : ""}${hm.estimated_utc_offset}` : "—";
       let html = `<div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <b>Patrón horario de actividad (7×24 UTC)</b>
-        <span class="muted small">${hm.total_events} eventos · Sueño est.: <code>${esc(hm.sleep_window_utc)}</code> · Zona probable: <b>${esc(off)}</b></span>
+        <b>Hourly activity pattern (7×24 UTC)</b>
+        <span class="muted small">${hm.total_events} events · Est. sleep window: <code>${esc(hm.sleep_window_utc)}</code> · Likely zone: <b>${esc(off)}</b></span>
       </div><div class="heatmap-grid">`;
       (hm.matrix || []).forEach((row, dIdx) => {
         html += `<div class="muted">${days[dIdx]}</div>`;
         row.forEach((cnt, hIdx) => {
           const alpha = cnt > 0 ? Math.min(0.95, 0.22 + cnt * 0.18) : 0.05;
-          html += `<div class="hm-cell" style="background:rgba(122,162,247,${alpha})" title="${days[dIdx]} ${String(hIdx).padStart(2, "0")}:00 UTC — ${cnt} eventos"></div>`;
+          html += `<div class="hm-cell" style="background:rgba(122,162,247,${alpha})" title="${days[dIdx]} ${String(hIdx).padStart(2, "0")}:00 UTC — ${cnt} events"></div>`;
         });
       });
       html += "</div></div>";
@@ -206,30 +206,30 @@
     }
   }
 
-  // Comparador lado a lado (CORREGIDO: ruta real /api/cases/{cid} + tabla limpia + XSS-safe)
+  // Side-by-side comparator (FIXED: real route /api/cases/{cid} + clean table + XSS-safe)
   async function renderCompare() {
     const cid = currentCaseId();
     const box = $("#compareView");
     if (!box) return;
     if (!cid) {
-      box.innerHTML = noCaseHtml("Comparador lado a lado");
+      box.innerHTML = noCaseHtml("Side-by-side comparator");
       return;
     }
     try {
       const g = await api(`/api/cases/${cid}`);
       const ents = g.entities || [];
       if (ents.length < 2) {
-        box.innerHTML = `<div class="calm-wrap"><div class="card"><p class="muted">Necesitas al menos 2 entidades en el caso para compararlas frente a frente.</p></div></div>`;
+        box.innerHTML = `<div class="calm-wrap"><div class="card"><p class="muted">You need at least 2 entities in the case to compare them side by side.</p></div></div>`;
         return;
       }
       const opts = ents.map((e) => `<option value="${esc(e.id)}">[${esc(e.type)}] ${esc(e.label)}</option>`).join("");
       box.innerHTML = `<div class="calm-wrap">
         <div class="card">
-          <div class="card-title">Comparar dos cuentas o entidades frente a frente</div>
+          <div class="card-title">Compare two accounts or entities side by side</div>
           <div class="row">
             <select id="cmpA">${opts}</select>
             <select id="cmpB">${opts}</select>
-            <button id="cmpRunBtn" class="primary" style="flex:0 0 auto">Comparar</button>
+            <button id="cmpRunBtn" class="primary" style="flex:0 0 auto">Compare</button>
           </div>
           <div id="cmpResult"></div>
         </div>
@@ -238,7 +238,7 @@
       $("#cmpRunBtn")?.addEventListener("click", async () => {
         const a = $("#cmpA").value;
         const b = $("#cmpB").value;
-        if (a === b) return toast?.("Elige dos entidades distintas", true);
+        if (a === b) return toast?.("Choose two different entities", true);
         const res = await api(`/api/cases/${cid}/compare`, { method: "POST", body: JSON.stringify({ a, b }) });
         const fmtCard = (ent) => {
           const at = ent?.attrs || {};
@@ -250,15 +250,15 @@
             .join("");
           return `<div class="card">
             <div style="display:flex;gap:10px;align-items:center">${av}<div><b>${esc(ent?.label || "")}</b><div class="muted small">${esc(ent?.value || "")}</div></div></div>
-            <table class="attrs">${rows || '<tr><td colspan="2" class="muted">Sin atributos públicos</td></tr>'}</table>
+            <table class="attrs">${rows || '<tr><td colspan="2" class="muted">No public attributes</td></tr>'}</table>
           </div>`;
         };
         $("#cmpResult").innerHTML = `
           <div class="ok-banner" style="margin-top:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span>Similitud de bio: <b>${res.bio_similarity ?? 0}%</b></span>
-            <span>Similitud de foto: <b>${res.photo_similarity ?? "—"}%</b></span>
-            <span>Distancia geográfica: <b>${res.distance_km != null ? res.distance_km + " km" : "—"}</b></span>
-            <span>Conexiones en común: <b>${(res.common_neighbors || []).length}</b></span>
+            <span>Bio similarity: <b>${res.bio_similarity ?? 0}%</b></span>
+            <span>Photo similarity: <b>${res.photo_similarity ?? "—"}%</b></span>
+            <span>Geographic distance: <b>${res.distance_km != null ? res.distance_km + " km" : "—"}</b></span>
+            <span>Common connections: <b>${(res.common_neighbors || []).length}</b></span>
           </div>
           <div class="compare-grid">${fmtCard(res.a)}${fmtCard(res.b)}</div>`;
       });
@@ -267,16 +267,16 @@
     }
   }
 
-  // Búsqueda Global + Imagen + Datasets (1 sola herramienta a la vez con sub-pills limpias)
+  // Global search + Image + Datasets (one tool at a time with clean sub-pills)
   function renderGlobal() {
     const box = $("#globalView");
     if (!box) return;
     box.innerHTML = `<div class="calm-wrap">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div class="sub-pills" id="globalPills">
-          <button class="sub-pill ${globalSubTab === "cases" ? "active" : ""}" data-gtab="cases">🔎 En todos tus casos</button>
-          <button class="sub-pill ${globalSubTab === "img" ? "active" : ""}" data-gtab="img">🖼 Búsqueda inversa de imagen</button>
-          <button class="sub-pill ${globalSubTab === "duck" ? "active" : ""}" data-gtab="duck">🗄 Datasets locales (DuckDB)</button>
+          <button class="sub-pill ${globalSubTab === "cases" ? "active" : ""}" data-gtab="cases">🔎 Across all your cases</button>
+          <button class="sub-pill ${globalSubTab === "img" ? "active" : ""}" data-gtab="img">🖼 Reverse image search</button>
+          <button class="sub-pill ${globalSubTab === "duck" ? "active" : ""}" data-gtab="duck">🗄 Local datasets (DuckDB)</button>
         </div>
       </div>
       <div id="globalPane"></div>
@@ -293,10 +293,10 @@
     if (globalSubTab === "cases") {
       pane.innerHTML = `
         <div class="card">
-          <div class="card-title">Buscar en todas tus investigaciones guardadas</div>
+          <div class="card-title">Search across all your saved investigations</div>
           <div class="row">
-            <input id="globalQ" placeholder="Escribe email, usuario, RUT, teléfono, nombre o dominio…">
-            <button id="globalSearchBtn" class="primary" style="flex:0 0 auto">Buscar</button>
+            <input id="globalQ" placeholder="Enter email, username, RUT, phone, name or domain…">
+            <button id="globalSearchBtn" class="primary" style="flex:0 0 auto">Search</button>
           </div>
           <div id="globalResults" style="margin-top:8px"></div>
         </div>`;
@@ -309,9 +309,9 @@
           ? res.results.map((r) => `
             <div class="cand">
               <div><span class="chip">${esc(r.case_name)}</span> <b>[${esc(r.type)}]</b> ${esc(r.label)}</div>
-              <button class="ghost small" data-opencase="${r.case_id}">Abrir caso ↗</button>
+              <button class="ghost small" data-opencase="${r.case_id}">Open case ↗</button>
             </div>`).join("")
-          : '<p class="muted small">Sin coincidencias en tus casos.</p>';
+          : '<p class="muted small">No matches in your cases.</p>';
         $$("[data-opencase]", out).forEach((b) =>
           b.addEventListener("click", async () => {
             await window.OSINT?.openCase?.(Number(b.dataset.opencase));
@@ -324,12 +324,12 @@
     } else if (globalSubTab === "img") {
       pane.innerHTML = `
         <div class="card">
-          <div class="card-title">Búsqueda Inversa de Imagen (Casos locales + 8 motores web)</div>
-          <p class="muted small">Sube o pega (<b>Ctrl+V</b>) cualquier foto. Primero comprueba tus casos locales en privado; si pulsas <b>Buscar en internet</b>, crea un enlace temporal (se autodestruye) y carga tu foto directo en Google Lens, Yandex, Bing, TinEye, SauceNAO, IQDB, KarmaDecay y Baidu.</p>
+          <div class="card-title">Reverse Image Search (Local cases + 8 web engines)</div>
+          <p class="muted small">Upload or paste (<b>Ctrl+V</b>) any photo. First it privately checks your local cases; if you click <b>Search on the internet</b>, it creates a temporary link (self-destructing) and loads your photo directly into Google Lens, Yandex, Bing, TinEye, SauceNAO, IQDB, KarmaDecay and Baidu.</p>
           <div class="row" style="align-items:center">
             <input type="file" id="globalImgInput" accept="image/*">
-            <button id="globalImgWebBtn" class="primary small hidden" style="flex:0 0 auto">🌐 Buscar en internet</button>
-            <button id="globalImgCopyBtn" class="ghost small hidden" style="flex:0 0 auto">📋 Copiar imagen</button>
+            <button id="globalImgWebBtn" class="primary small hidden" style="flex:0 0 auto">🌐 Search on the internet</button>
+            <button id="globalImgCopyBtn" class="ghost small hidden" style="flex:0 0 auto">📋 Copy image</button>
           </div>
           <div id="globalImgPreview" style="margin-top:6px"></div>
           <div id="globalImgEngines" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"></div>
@@ -350,9 +350,9 @@
         fd.append("file", f, f.name || "image.png");
         const r = await api("/api/search/image", { method: "POST", body: fd });
         $("#globalImgResults").innerHTML = (r.matches || []).length
-          ? `<div class="small muted">Coincidencias en tus casos locales:</div>` + r.matches.map((m) => `
+          ? `<div class="small muted">Matches in your local cases:</div>` + r.matches.map((m) => `
               <div class="cand"><div><b>${m.similarity}%</b> (${esc(m.match_type)}) · <span class="chip">${esc(m.case_name)}</span> ${esc(m.type)}: <b>${esc(m.label)}</b></div></div>`).join("")
-          : '<p class="muted small">Sin coincidencias en tus casos locales. Pulsa <b>🌐 Buscar en internet</b> arriba para abrirla en los 8 motores.</p>';
+          : '<p class="muted small">No matches in your local cases. Click <b>🌐 Search on the internet</b> above to open it in the 8 engines.</p>';
       }
       window._handleGlobalImageFile = handleGlobalImageFile;
       $("#globalImgInput")?.addEventListener("change", (e) => handleGlobalImageFile(e.target.files?.[0]));
@@ -362,39 +362,39 @@
         const engBox = $("#globalImgEngines");
         const webOut = $("#globalImgWebResults");
         btn.disabled = true;
-        btn.textContent = "⏳ Subiendo…";
-        engBox.innerHTML = `<div class="small muted" style="width:100%">⏳ Generando enlaces directos a los 8 motores…</div>`;
+        btn.textContent = "⏳ Uploading…";
+        engBox.innerHTML = `<div class="small muted" style="width:100%">⏳ Generating direct links to the 8 engines…</div>`;
         webOut.innerHTML = "";
         try {
           const fd = new FormData();
           fd.append("file", lastLocalImgFile, lastLocalImgFile.name || "image.png");
           const data = await api("/api/search/image/web", { method: "POST", body: fd });
           if (data.engine_links?.length) {
-            engBox.innerHTML = `<div class="small muted" style="width:100%">Haz clic para ver los resultados con tu foto ya cargada:</div>`
+            engBox.innerHTML = `<div class="small muted" style="width:100%">Click to see results with your photo already loaded:</div>`
               + data.engine_links.map((e) => `<a class="ghost small" style="padding:5px 10px;border:1px solid var(--border);border-radius:6px" href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.name)} ↗</a>`).join("");
           } else {
-            engBox.innerHTML = '<p class="muted small">No se pudo generar URL temporal. Usa «Copiar imagen» y Ctrl+V.</p>';
+            engBox.innerHTML = '<p class="muted small">Could not generate temporary URL. Use «Copy image» and Ctrl+V.</p>';
           }
           if (data.direct_results?.length) {
-            webOut.innerHTML = `<div class="small muted" style="margin-bottom:4px">Coincidencias directas (IQDB / SauceNAO):</div>`
+            webOut.innerHTML = `<div class="small muted" style="margin-bottom:4px">Direct matches (IQDB / SauceNAO):</div>`
               + data.direct_results.map((x) => `<div class="cand"><div><b>${x.similarity}%</b> · <b>${esc(x.engine)}</b> — <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></div></div>`).join("");
           }
         } catch (err) {
           engBox.innerHTML = `<div class="alert-banner">${esc(err.message)}</div>`;
         } finally {
           btn.disabled = false;
-          btn.textContent = "🌐 Buscar en internet";
+          btn.textContent = "🌐 Search on the internet";
         }
       });
       $("#globalImgCopyBtn")?.addEventListener("click", () => lastLocalImgFile && copyImageBlobToClipboard(lastLocalImgFile));
     } else {
       pane.innerHTML = `
         <div class="card">
-          <div class="card-title">Buscador ultrarrápido de Datasets Locales (DuckDB)</div>
-          <p class="muted small">Coloca archivos <code>.csv</code>, <code>.parquet</code>, <code>.json</code> o <code>.jsonl</code> en tu carpeta <code>data/datasets/</code> para consultar gigabytes en milisegundos.</p>
+          <div class="card-title">Ultra-fast Local Dataset Search (DuckDB)</div>
+          <p class="muted small">Place <code>.csv</code>, <code>.parquet</code>, <code>.json</code> or <code>.jsonl</code> files in your <code>data/datasets/</code> folder to query gigabytes in milliseconds.</p>
           <div class="row">
-            <input id="duckQ" placeholder="Término a buscar en tus datasets locales…">
-            <button id="duckBtn" class="primary" style="flex:0 0 auto">Consultar DuckDB</button>
+            <input id="duckQ" placeholder="Term to search in your local datasets…">
+            <button id="duckBtn" class="primary" style="flex:0 0 auto">Query DuckDB</button>
           </div>
           <div id="duckOut" style="margin-top:8px"></div>
         </div>`;
@@ -404,52 +404,52 @@
         const res = await api("/api/datasets/query", { method: "POST", body: JSON.stringify({ q }) });
         $("#duckOut").innerHTML = (res.results || []).length
           ? res.results.map((r) => `<div class="card small"><b>${esc(r.file)}</b><pre class="diff-pre" style="margin:4px 0 0">${esc(JSON.stringify(r.row, null, 2))}</pre></div>`).join("")
-          : '<p class="muted small">Sin coincidencias (o aún no hay archivos en data/datasets/).</p>';
+          : '<p class="muted small">No matches (or no files in data/datasets/ yet).</p>';
       };
       $("#duckBtn")?.addEventListener("click", runDuck);
       $("#duckQ")?.addEventListener("keydown", (e) => { if (e.key === "Enter") runDuck(); });
     }
   }
 
-  // Asistente IA Local (XSS-safe + botón Ejecutar sugerencia)
+  // Local AI assistant (XSS-safe + Run-suggestion button)
   function renderAi() {
     const cid = currentCaseId();
     const box = $("#aiView");
     if (!box) return;
     if (!cid) {
-      box.innerHTML = noCaseHtml("Copiloto y Chat IA Local");
+      box.innerHTML = noCaseHtml("Local AI Copilot & Chat");
       return;
     }
     box.innerHTML = `<div class="calm-wrap">
       <div class="card">
         <div class="card-title">
-          <span>Copiloto de Investigación y Chat con el Caso</span>
+          <span>Research Copilot & Case Chat</span>
           <div class="row" style="flex:0 0 auto">
-            <button id="aiSuggestBtn" class="ghost small">✨ Sugerir siguientes pasos</button>
-            <button id="aiNerBtn" class="ghost small">🔍 Extraer correos/entidades ocultas</button>
+            <button id="aiSuggestBtn" class="ghost small">✨ Suggest next steps</button>
+            <button id="aiNerBtn" class="ghost small">🔍 Extract hidden emails/entities</button>
           </div>
         </div>
         <div id="aiSuggestOut"></div>
         <div id="aiChatOut" style="display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto;margin:6px 0">
-          ${aiHistory.map((m) => `<div class="card small" style="border-left:3px solid ${m.role === "user" ? "var(--border2)" : "var(--accent)"}"><b>${m.role === "user" ? "Tú" : "Analista IA"}:</b><div>${esc(m.content)}</div></div>`).join("") || '<p class="muted small">Pregúntale cualquier cosa sobre las entidades, conexiones, contradicciones o pistas pendientes de este caso.</p>'}
+          ${aiHistory.map((m) => `<div class="card small" style="border-left:3px solid ${m.role === "user" ? "var(--border2)" : "var(--accent)"}"><b>${m.role === "user" ? "You" : "AI analyst"}:</b><div>${esc(m.content)}</div></div>`).join("") || '<p class="muted small">Ask anything about the entities, connections, contradictions or pending leads in this case.</p>'}
         </div>
         <div class="row">
-          <input id="aiChatIn" placeholder="Ej: ¿Qué cuentas tienen mayor probabilidad de ser la misma persona y por qué?">
-          <button id="aiChatSend" class="primary" style="flex:0 0 auto">Preguntar</button>
+          <input id="aiChatIn" placeholder="E.g.: Which accounts are most likely the same person, and why?">
+          <button id="aiChatSend" class="primary" style="flex:0 0 auto">Ask</button>
         </div>
       </div>
     </div>`;
 
     $("#aiSuggestBtn")?.addEventListener("click", async () => {
       const out = $("#aiSuggestOut");
-      out.innerHTML = '<p class="muted small">⏳ Analizando el grafo para proponer pivotes…</p>';
+      out.innerHTML = '<p class="muted small">⏳ Analyzing the graph to propose pivots…</p>';
       try {
         const res = await api(`/api/cases/${cid}/ai/suggest`, { method: "POST" });
         out.innerHTML = (res.suggestions || []).map((s) => `
           <div class="cand">
             <div><b>${esc(s.title)}</b> — <span class="muted small">${esc(s.reason)}</span></div>
-            ${s.entity_id ? `<button class="primary small" data-runent="${esc(s.entity_id)}" data-runmod="${esc(s.module || "")}">▶ Ejecutar</button>` : ""}
-          </div>`).join("") || '<p class="muted small">No hay sugerencias pendientes.</p>';
+            ${s.entity_id ? `<button class="primary small" data-runent="${esc(s.entity_id)}" data-runmod="${esc(s.module || "")}">▶ Run</button>` : ""}
+          </div>`).join("") || '<p class="muted small">No pending suggestions.</p>';
         $$("[data-runent]", out).forEach((b) =>
           b.addEventListener("click", async () => {
             const mods = b.dataset.runmod ? [b.dataset.runmod] : null;
@@ -465,7 +465,7 @@
     $("#aiNerBtn")?.addEventListener("click", async () => {
       const res = await api(`/api/cases/${cid}/ai/ner`, { method: "POST", body: JSON.stringify({ apply: true }) });
       const n = (res.obfuscated_emails || []).length;
-      $("#aiSuggestOut").innerHTML = `<div class="ok-banner">Escaneo NER completado: <b>${n}</b> correos ofuscados desofuscados y añadidos al grafo.</div>`;
+      $("#aiSuggestOut").innerHTML = `<div class="ok-banner">NER scan complete: <b>${n}</b> obfuscated emails de-obfuscated and added to the graph.</div>`;
       if (n > 0) window.OSINT?.openCase?.(cid);
     });
 
@@ -481,7 +481,7 @@
           method: "POST",
           body: JSON.stringify({ message: msg, history: aiHistory.slice(-6) }),
         });
-        aiHistory.push({ role: "assistant", content: res.reply || res.error || "Sin respuesta (¿está Ollama encendido?)" });
+        aiHistory.push({ role: "assistant", content: res.reply || res.error || "No response (is Ollama running?)" });
       } catch (e) {
         aiHistory.push({ role: "assistant", content: "Error: " + e.message });
       }
@@ -501,7 +501,7 @@
     });
   }
 
-  // Conectar botones de inteligencia del grafo, cabeceras email, fusión, transcripción y exportes
+  // Wire up graph-intelligence buttons, email headers, merge, transcription and exports
   function initActionsAndDropzone() {
     const dz = $("#universalDropzone");
     const inp = $("#imageInput");
@@ -515,17 +515,17 @@
         const f = e.dataTransfer?.files?.[0];
         const cid = currentCaseId();
         if (!f) return;
-        if (!cid) return toast?.("Crea o abre un caso primero", true);
+        if (!cid) return toast?.("Create or open a case first", true);
         const fd = new FormData();
         fd.append("file", f);
         await api(`/api/cases/${cid}/upload`, { method: "POST", body: fd });
-        toast?.(`Archivo «${f.name}» procesado e incorporado al caso`);
+        toast?.(`File «${f.name}» processed and added to the case`);
         window.OSINT?.openCase?.(cid);
       });
     }
 
     $("#presetSelect")?.addEventListener("change", (e) => {
-      const txt = e.target.options[e.target.selectedIndex]?.text.replace(/^Alcance:\s*/i, "") || "Estándar";
+      const txt = e.target.options[e.target.selectedIndex]?.text.replace(/^Scope:\s*/i, "") || "Standard";
       const badge = $("#presetBadge");
       if (badge) badge.textContent = txt;
     });
@@ -537,53 +537,53 @@
       });
     });
 
-    // Acciones del menú Grafo que faltaban por conectar
+    // Remaining Graph menu actions to wire up
     $("#communitiesBtn")?.addEventListener("click", async () => {
       const cid = currentCaseId();
       if (!cid) return;
       const d = await api(`/api/cases/${cid}/intel/graph`);
-      toast?.(`${(d.communities || []).length} comunidades detectadas en ${d.nodes} nodos`);
+      toast?.(`${(d.communities || []).length} communities detected in ${d.nodes} nodes`);
     });
     $("#centralityBtn")?.addEventListener("click", async () => {
       const cid = currentCaseId();
       if (!cid) return;
       const d = await api(`/api/cases/${cid}/intel/graph`);
       const top = (d.bridges || []).slice(0, 3).map((b) => b.label).join(", ");
-      toast?.(top ? `Nodos puente clave: ${top}` : "Grafo pequeño sin puentes destacados");
+      toast?.(top ? `Key bridge nodes: ${top}` : "Small graph with no notable bridges");
     });
     $("#shortestPathBtn")?.addEventListener("click", async () => {
       const cid = currentCaseId();
       if (!cid) return;
       const g = await api(`/api/cases/${cid}`);
       const ents = g.entities || [];
-      if (ents.length < 2) return toast?.("Se necesitan al menos 2 nodos", true);
-      const src = prompt("ID o valor exacto del nodo origen (ej: " + ents[0].id + "):", ents[0].id);
-      const dst = prompt("ID del nodo destino (ej: " + ents[ents.length - 1].id + "):", ents[ents.length - 1].id);
+      if (ents.length < 2) return toast?.("At least 2 nodes are needed", true);
+      const src = prompt("ID or exact value of the source node (e.g.: " + ents[0].id + "):", ents[0].id);
+      const dst = prompt("ID of the destination node (e.g.: " + ents[ents.length - 1].id + "):", ents[ents.length - 1].id);
       if (!src || !dst) return;
       const res = await api(`/api/cases/${cid}/intel/path?src=${encodeURIComponent(src)}&dst=${encodeURIComponent(dst)}`);
-      toast?.(res.found ? "Camino: " + res.path.map((p) => p.label).join(" → ") : "No hay conexión entre esos dos nodos", !res.found);
+      toast?.(res.found ? "Path: " + res.path.map((p) => p.label).join(" → ") : "No connection between those two nodes", !res.found);
     });
     $("#canariesBtn")?.addEventListener("click", async () => {
-      toast?.("Comprobando salud de fuentes…");
+      toast?.("Checking source health…");
       const res = await api("/api/health/canaries", { method: "POST" });
-      toast?.(`Salud comprobada · sitios rotos descartados: ${(res.broken || []).length}`);
+      toast?.(`Health checked · broken sites discarded: ${(res.broken || []).length}`);
     });
     $("#mergeCaseBtn")?.addEventListener("click", async () => {
       const cid = currentCaseId();
       if (!cid) return;
-      const src = Number(prompt("Ingresa el ID numérico del caso que quieres fusionar dentro del actual:"));
+      const src = Number(prompt("Enter the numeric ID of the case to merge into the current one:"));
       if (!src || src === cid) return;
       await api(`/api/cases/${cid}/merge`, { method: "POST", body: JSON.stringify({ source_case_id: src }) });
-      toast?.("Casos fusionados");
+      toast?.("Cases merged");
       window.OSINT?.openCase?.(cid);
     });
     $("#emailHeadersBtn")?.addEventListener("click", async () => {
       const cid = currentCaseId();
-      if (!cid) return toast?.("Abre o crea un caso primero", true);
-      const raw = prompt("Pega aquí las cabeceras completas del correo (Received, From, SPF/DKIM…):");
+      if (!cid) return toast?.("Open or create a case first", true);
+      const raw = prompt("Paste the full email headers here (Received, From, SPF/DKIM…):");
       if (!raw || !raw.trim()) return;
       const r = await api(`/api/cases/${cid}/email-headers`, { method: "POST", body: JSON.stringify({ raw }) });
-      toast?.(`Cabeceras analizadas (${(r.received_ips || []).length} IPs extraídas)`);
+      toast?.(`Headers analyzed (${(r.received_ips || []).length} IPs extracted)`);
       window.OSINT?.openCase?.(cid);
     });
     $("#transcribeBtn")?.addEventListener("click", () => $("#transcribeInput")?.click());
@@ -591,11 +591,11 @@
       const f = e.target.files?.[0];
       const cid = currentCaseId();
       if (!f || !cid) return;
-      toast?.("Transcribiendo audio/video con Whisper local…");
+      toast?.("Transcribing audio/video with local Whisper…");
       const fd = new FormData();
       fd.append("file", f);
       const r = await api(`/api/cases/${cid}/transcribe`, { method: "POST", body: fd });
-      toast?.(r.ok ? "Transcripción añadida al caso" : (r.error || "No se pudo transcribir"), !r.ok);
+      toast?.(r.ok ? "Transcript added to the case" : (r.error || "Could not transcribe"), !r.ok);
       if (r.ok) window.OSINT?.openCase?.(cid);
     });
   }
@@ -633,19 +633,19 @@
         if (typeof window._handleGlobalImageFile === "function") {
           await window._handleGlobalImageFile(imgFile);
         }
-        toast?.("Imagen pegada: pulsa «Buscar en internet» para abrirla en los 8 motores");
+        toast?.("Image pasted: click «Search on the internet» to open it in the 8 engines");
         return;
       }
       const cid = currentCaseId();
-      if (!cid) return toast?.("Crea o abre un caso primero para pegar una imagen", true);
+      if (!cid) return toast?.("Create or open a case first to paste an image", true);
       const fd = new FormData();
       fd.append("file", imgFile, imgFile.name || `clipboard_${Date.now()}.png`);
       try {
         await api(`/api/cases/${cid}/upload`, { method: "POST", body: fd });
-        toast?.("Imagen pegada (EXIF + OCR + multi-hash)");
+        toast?.("Image pasted (EXIF + OCR + multi-hash)");
         window.OSINT?.openCase?.(cid);
       } catch (err) {
-        toast?.("Error al procesar imagen: " + err.message, true);
+        toast?.("Error processing image: " + err.message, true);
       }
     });
 
@@ -661,7 +661,7 @@
           const resp = await fetch(copyBtn.dataset.imgurl);
           await copyImageBlobToClipboard(await resp.blob());
         } catch (err) {
-          toast?.("No se pudo copiar la imagen: " + err.message, true);
+          toast?.("Could not copy the image: " + err.message, true);
         }
         return;
       }
@@ -672,7 +672,7 @@
         const urls = ($("#revHitsInput")?.value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
         if (!cid || !eid || !urls.length) return;
         const res = await api(`/api/cases/${cid}/image-hits`, { method: "POST", body: JSON.stringify({ entity_id: eid, urls }) });
-        toast?.(`${res.added || 0} URLs añadidas al grafo`);
+        toast?.(`${res.added || 0} URLs added to the graph`);
         window.OSINT?.openCase?.(cid);
       }
     });
@@ -687,9 +687,9 @@
       canvas.getContext("2d").drawImage(img, 0, 0);
       const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
-      toast?.("Imagen copiada: pégala con Ctrl+V");
+      toast?.("Image copied: paste it with Ctrl+V");
     } catch (_) {
-      toast?.("No se pudo copiar al portapapeles (haz clic dentro de la ventana e inténtalo de nuevo)", true);
+      toast?.("Could not copy to clipboard (click inside the window and try again)", true);
     }
   }
 

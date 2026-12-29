@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 log = logging.getLogger("osint")
 
 if getattr(sys, "frozen", False):
-    # ejecutable de PyInstaller: los ficheros empaquetados están en _MEIPASS y los datos junto al .exe
+    # PyInstaller executable: packaged files live in _MEIPASS, data sits next to the .exe
     BUNDLE = Path(sys._MEIPASS)
     ROOT = Path(sys.executable).resolve().parent
     WEB_DIR = BUNDLE / "web"
@@ -39,7 +39,7 @@ def _data_dir() -> Path:
             return d
         except OSError:
             continue
-    raise RuntimeError("No hay ninguna carpeta con permiso de escritura para guardar los datos")
+    raise RuntimeError("No writable folder is available to store the data")
 
 
 DATA_DIR = _data_dir()
@@ -47,7 +47,7 @@ DATA_DIR = _data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
 KEYRING_SERVICE = os.environ.get("OSINT_KEYRING_SERVICE", "OsintHunter")
 
-# clave -> (nombre visible, dónde conseguirla)
+# key -> (display label, where to get it)
 API_KEYS: dict[str, tuple[str, str]] = {
     "shodan": ("Shodan", "https://account.shodan.io/"),
     "virustotal": ("VirusTotal", "https://www.virustotal.com/gui/my-apikey"),
@@ -56,12 +56,12 @@ API_KEYS: dict[str, tuple[str, str]] = {
     "abusech": ("abuse.ch Auth-Key (URLhaus, ThreatFox, MalwareBazaar)", "https://auth.abuse.ch/"),
     "urlscan": ("URLScan.io", "https://urlscan.io/user/profile/"),
     "greynoise": ("GreyNoise Community", "https://viz.greynoise.io/account/api-key"),
-    "github": ("GitHub token (sube el límite de 60 a 5000 peticiones/h)", "https://github.com/settings/tokens"),
+    "github": ("GitHub token (raises the limit from 60 to 5000 requests/h)", "https://github.com/settings/tokens"),
     "numverify": ("Numverify", "https://numverify.com/product"),
-    "hibp": ("Have I Been Pwned (de pago)", "https://haveibeenpwned.com/API/Key"),
-    "serper": ("Serper.dev (Google; 2500 búsquedas gratis, mejora la búsqueda de personas)", "https://serper.dev/api-key"),
-    "brave": ("Brave Search API (alternativa a Serper)", "https://api-dashboard.search.brave.com/app/keys"),
-    "ai": ("Clave del proveedor de IA (no hace falta con Ollama local)", "https://console.groq.com/keys"),
+    "hibp": ("Have I Been Pwned (paid)", "https://haveibeenpwned.com/API/Key"),
+    "serper": ("Serper.dev (Google; 2500 free searches, improves people search)", "https://serper.dev/api-key"),
+    "brave": ("Brave Search API (alternative to Serper)", "https://api-dashboard.search.brave.com/app/keys"),
+    "ai": ("AI provider key (not needed with local Ollama)", "https://console.groq.com/keys"),
 }
 
 DEFAULT_SETTINGS = {
@@ -73,7 +73,6 @@ DEFAULT_SETTINGS = {
     "include_nsfw": False,
     "username_timeout": 15,
     "max_pivot_entities": 25,
-    "lang": "en",
     "http_proxy": "",
     "tor_proxy": "socks5://127.0.0.1:9050",
     "use_tor": False,
@@ -98,7 +97,7 @@ DEFAULT_SETTINGS = {
 }
 
 
-# ---------- Cifrado DPAPI (fallback en Windows cuando keyring no está disponible) ----------
+# ---------- DPAPI encryption (Windows fallback when keyring is unavailable) ----------
 
 class _DATA_BLOB(ctypes.Structure):
     _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
@@ -200,7 +199,7 @@ class Settings:
             except (OSError, ValueError):
                 disk_data = {}
 
-        # 1. Cargar claves desde keyring si está disponible
+        # 1. Load keys from keyring when it is available
         if self._keyring:
             for k in API_KEYS:
                 try:
@@ -210,7 +209,7 @@ class Settings:
                 except Exception:  # noqa: BLE001
                     pass
 
-        # 2. Procesar claves en settings.json (migración desde texto plano o lectura de DPAPI/fallback)
+        # 2. Process keys in settings.json (migration from plain text or reading DPAPI/fallback)
         raw_keys = disk_data.get("api_keys") if isinstance(disk_data.get("api_keys"), dict) else {}
         needs_migration_save = False
         has_plaintext_on_disk = False
@@ -223,7 +222,7 @@ class Settings:
                 dec = _dpapi_decrypt(raw_val)
                 if dec:
                     if self._keyring:
-                        # Migrar de DPAPI a keyring
+                        # Migrate from DPAPI to keyring
                         if self._store_in_keyring(k, dec):
                             self._keys[k] = dec
                             needs_migration_save = True
@@ -242,7 +241,7 @@ class Settings:
         elif needs_migration_save:
             self._write_disk()
         elif self.storage_backend == "json" and has_plaintext_on_disk:
-            log.warning("Ni keyring ni DPAPI están disponibles; las claves API permanecen en texto plano en %s", self.path)
+            log.warning("Neither keyring nor DPAPI is available; API keys stay in plain text in %s", self.path)
 
         self.data["api_keys"] = dict(self._keys)
 
@@ -259,7 +258,7 @@ class Settings:
                     pass
             return True
         except Exception as e:  # noqa: BLE001
-            log.warning("No se pudo guardar la clave '%s' en keyring (%s), usando fallback.", k, e)
+            log.warning("Could not store the '%s' key in keyring (%s), using fallback.", k, e)
             return False
 
     def _backup_and_migrate(self) -> None:
@@ -268,7 +267,7 @@ class Settings:
             try:
                 shutil.copy2(self.path, bak)
             except OSError as e:
-                log.warning("No se pudo crear copia de respaldo %s: %s", bak, e)
+                log.warning("Could not create backup %s: %s", bak, e)
         for k, v in list(self._keys.items()):
             if self._keyring:
                 self._store_in_keyring(k, v)
@@ -276,7 +275,7 @@ class Settings:
 
     def _serialize_keys_for_disk(self) -> dict[str, str]:
         if self._keyring:
-            # Con keyring activo, no guardamos ninguna clave en settings.json
+            # With keyring active, no key is stored in settings.json
             return {}
         if _dpapi_available():
             out = {}
@@ -286,10 +285,10 @@ class Settings:
                     if enc:
                         out[k] = enc
                     else:
-                        log.warning("Fallo al cifrar la clave '%s' con DPAPI; se guardará en JSON.", k)
+                        log.warning("Failed to encrypt the '%s' key with DPAPI; it will be stored in JSON.", k)
                         out[k] = v
             return out
-        log.warning("Guardando claves API en texto plano en %s (keyring y DPAPI no disponibles)", self.path)
+        log.warning("Storing API keys in plain text in %s (keyring and DPAPI unavailable)", self.path)
         return dict(self._keys)
 
     def _write_disk(self) -> None:
@@ -310,7 +309,7 @@ class Settings:
             if val:
                 parsed = urlparse(val)
                 if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or any(c.isspace() for c in val):
-                    raise ValueError("URL base de IA no válida: solo se permiten esquemas http o https")
+                    raise ValueError("Invalid AI base URL: only the http and https schemes are allowed")
             changes["ai_base_url"] = val
 
         with self._lock:

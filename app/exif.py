@@ -4,11 +4,11 @@ import io
 from PIL import ExifTags, Image
 
 WANTED = {
-    "Make": "Marca cámara", "Model": "Modelo cámara", "LensModel": "Objetivo", "Software": "Software",
-    "DateTime": "Fecha modificación", "DateTimeOriginal": "Fecha captura", "Artist": "Autor",
-    "Copyright": "Copyright", "ImageDescription": "Descripción", "BodySerialNumber": "Nº serie cámara",
-    "CameraOwnerName": "Propietario cámara", "XPAuthor": "Autor (Windows)", "XPComment": "Comentario (Windows)",
-    "HostComputer": "Equipo",
+    "Make": "Camera brand", "Model": "Camera model", "LensModel": "Lens", "Software": "Software",
+    "DateTime": "Modified date", "DateTimeOriginal": "Capture date", "Artist": "Author",
+    "Copyright": "Copyright", "ImageDescription": "Description", "BodySerialNumber": "Camera serial number",
+    "CameraOwnerName": "Camera owner", "XPAuthor": "Author (Windows)", "XPComment": "Comment (Windows)",
+    "HostComputer": "Computer",
 }
 
 
@@ -38,10 +38,10 @@ def _clean(v):
 
 
 def analyze_image(data: bytes, filename: str) -> dict:
-    """Devuelve metadatos, hashes y coordenadas GPS (si existen) de una imagen."""
+    """Return the image's metadata, hashes and GPS coordinates (when present)."""
     out: dict = {
         "Archivo": filename,
-        "Tamaño (bytes)": len(data),
+        "Size (bytes)": len(data),
         "SHA256": hashlib.sha256(data).hexdigest(),
         "MD5": hashlib.md5(data).hexdigest(),
     }
@@ -70,7 +70,7 @@ def analyze_image(data: bytes, filename: str) -> dict:
             if gps.get("GPSAltitude") is not None:
                 out["Altitud (m)"] = round(_ratio(gps["GPSAltitude"]), 1)
     if "xmp" in img.info or b"<x:xmpmeta" in data[:200_000]:
-        out["XMP"] = "Contiene metadatos XMP (posible historial de edición)"
+        out["XMP"] = "Contains XMP metadata (possible editing history)"
     if len(out) <= 8 and "_lat" not in out:
-        out["Aviso"] = "Sin metadatos EXIF: probablemente se subió a una red social que los elimina"
+        out["Aviso"] = "No EXIF metadata: it was probably uploaded to a social network that strips it"
     return out

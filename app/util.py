@@ -54,7 +54,7 @@ def _meta(html: str, name: str) -> str | None:
 
 
 def parse_page(html: str, base_url: str) -> dict:
-    """Extrae título, metadatos, emails, redes sociales y enlaces externos de un HTML."""
+    """Extracts the title, metadata, emails, social profiles and external links from an HTML page."""
     title = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
     hrefs = re.findall(r'href=["\']([^"\']+)["\']', html, re.IGNORECASE)
     links = []
@@ -113,7 +113,7 @@ def tech_from_response(headers, html: str) -> list[str]:
 
 
 def find_analytics_ids(html: str) -> list[str]:
-    """IDs de Google Analytics/AdSense/GTM: sirven para encontrar webs del mismo dueño."""
+    """Google Analytics/AdSense/GTM IDs: used to find websites owned by the same party."""
     ids = set(re.findall(r"\b(UA-\d{4,10}-\d{1,4}|G-[A-Z0-9]{6,12}|GTM-[A-Z0-9]{4,9}|ca-pub-\d{10,20}|pub-\d{10,20})\b", html))
     return sorted(ids)
 

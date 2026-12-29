@@ -15,11 +15,11 @@ from .net import SmartClient
 log = logging.getLogger("osint")
 
 PRESETS: dict[str, dict] = {
-    "fast": {"label": "Rápido", "include_deep": False, "use_maigret": False},
-    "standard": {"label": "Estándar", "include_deep": False, "use_maigret": False},
-    "deep": {"label": "A fondo (3000+ sitios)", "include_deep": True, "use_maigret": True},
+    "fast": {"label": "Quick", "include_deep": False, "use_maigret": False},
+    "standard": {"label": "Standard", "include_deep": False, "use_maigret": False},
+    "deep": {"label": "Deep (3000+ sites)", "include_deep": True, "use_maigret": True},
     "infra": {
-        "label": "Infraestructura",
+        "label": "Infrastructure",
         "include_deep": True,
         "modules": [
             "dns_records", "whois_rdap", "ssl_cert", "crtsh", "subdomains",
@@ -36,7 +36,7 @@ PRESETS: dict[str, dict] = {
         ],
     },
     "crypto": {
-        "label": "Cripto",
+        "label": "Crypto",
         "include_deep": True,
         "modules": ["crypto_balance", "crypto_hops", "ahmia_onion"],
     },
@@ -92,7 +92,7 @@ class Job:
 
 
 class Context:
-    """Lo que ve un módulo mientras se ejecuta sobre una entidad."""
+    """What a module sees while it runs on an entity."""
 
     def __init__(self, engine: "Engine", job: Job, entity: dict, module: Module):
         self.engine = engine
@@ -115,7 +115,7 @@ class Context:
         k = settings.key(name)
         if not k:
             label, url = API_KEYS[name]
-            raise Skip(f"Requiere clave de {label}: añádela en Ajustes ({url})")
+            raise Skip(f"A {label} key is required: add it in Settings ({url})")
         return k
 
     def add(
@@ -123,7 +123,7 @@ class Context:
         etype: str,
         value: str,
         attrs: dict | None = None,
-        rel: str = "relacionado",
+        rel: str = "related",
         parent: str | None = None,
         pivot: bool = True,
     ) -> str | None:
@@ -146,7 +146,7 @@ class Context:
         return ent["id"]
 
     def enrich(self, attrs: dict, eid: str | None = None, replace: bool = False) -> None:
-        """Con replace=True las claves dadas se sobrescriben tal cual (las que valen None se borran)."""
+        """With replace=True the given keys are overwritten as-is (the ones whose value is None are deleted)."""
         if replace:
             ent = db.update_attrs(self.case_id, eid or self.entity["id"], attrs, replace=True)
             if ent:
@@ -162,7 +162,7 @@ class Context:
             self.enriched = True
 
     async def get_json(self, url: str, **kw):
-        """GET que devuelve (status, json o None) sin lanzar excepción por códigos HTTP."""
+        """GET that returns (status, json or None) without raising on HTTP status codes."""
         r = await self.http.get(url, **kw)
         try:
             data = r.json()
@@ -171,7 +171,7 @@ class Context:
         return r.status_code, data
 
     async def get_stealth(self, url: str, **kw):
-        """GET usando curl_cffi (impersonate Chrome) con fallback a httpx."""
+        """GET using curl_cffi (impersonate Chrome) with an httpx fallback."""
         return await self.http.fetch_stealth(url, **kw)
 
 
@@ -240,7 +240,7 @@ class Engine:
             raise
 
     async def _batch(self, job: Job, m: Module) -> None:
-        """Pasa un módulo por todas las entidades del caso a las que aplica y que aún no lo tienen; luego reanaliza."""
+        """Runs a module over every case entity it applies to that does not have it yet, then re-analyses."""
         from . import analysis
 
         ents: list[dict] = []
@@ -288,7 +288,7 @@ class Engine:
             job.finish()
 
     async def _enrich_new(self, job: Job) -> None:
-        """Ejecuta los enriquecedores automáticos sobre las entidades creadas en este trabajo."""
+        """Runs the automatic enrichers over the entities created by this job."""
         auto = [m for m in REGISTRY.values() if m.auto]
         done: set[str] = set()
         for _ in range(2):
@@ -312,7 +312,7 @@ class Engine:
             limit = int(settings.get("max_pivot_entities", 25))
             queue: list[tuple[str, int]] = [(entity_id, 0)]
             while queue:
-                # cada nivel se procesa en paralelo
+                # each level is processed in parallel
                 level = queue
                 queue = []
                 results = await self._gather_CancelSafe(
@@ -369,19 +369,19 @@ class Engine:
                 ctx.require_key(k)
             await asyncio.wait_for(m.run(ctx), m.timeout)
             status = "ok" if (ctx.found or ctx.enriched) else "empty"
-            msg = ctx.message or (f"{ctx.found} hallazgos" if ctx.found else ("Datos añadidos" if ctx.enriched else "Sin resultados"))
+            msg = ctx.message or (f"{ctx.found} findings" if ctx.found else ("Data added" if ctx.enriched else "No results"))
         except asyncio.CancelledError:
             status = "cancelled"
-            msg = "Cancelado" + (f" · {ctx.found} hallazgos parciales" if ctx.found else "")
+            msg = "Cancelled" + (f" · {ctx.found} partial findings" if ctx.found else "")
             run = db.add_run(job.case_id, ent["id"], m.name, status, msg, ctx.found, started)
             job.emit({"type": "run", "run": run})
             raise
         except Skip as e:
             status, msg = "skipped", str(e)
         except TimeoutError:
-            status, msg = "error", f"Tiempo agotado ({int(m.timeout)} s)" + (f" · {ctx.found} hallazgos parciales" if ctx.found else "")
+            status, msg = "error", f"Timed out ({int(m.timeout)} s)" + (f" · {ctx.found} partial findings" if ctx.found else "")
         except httpx.HTTPError as e:
-            status, msg = "error", f"Error de red: {type(e).__name__}"
+            status, msg = "error", f"Network error: {type(e).__name__}"
         except Exception as e:  # noqa: BLE001
             log.error("module %s failed: %s", m.name, traceback.format_exc())
             status, msg = "error", f"{type(e).__name__}: {e}"

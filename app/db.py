@@ -167,7 +167,7 @@ class DB:
                     attrs_text
                 );
             """)
-            # Poblar FTS5 con entidades existentes
+            # Populate FTS5 with the existing entities
             rows = self.conn.execute("SELECT case_id, id, type, value, attrs FROM entities").fetchall()
             for r in rows:
                 self.conn.execute(
@@ -208,7 +208,7 @@ class DB:
 
     @contextmanager
     def batch(self):
-        """Agrupa múltiples escrituras SQLite en un único commit al salir del bloque."""
+        """Groups several SQLite writes into a single commit when the block ends."""
         with self.lock:
             self._batch_depth += 1
             try:
@@ -223,7 +223,7 @@ class DB:
                 if self._batch_depth == 0:
                     self.conn.commit()
 
-    # ---------- casos ----------
+    # ---------- cases ----------
     def list_cases(self) -> list[dict]:
         with self.lock:
             rows = self.conn.execute(
@@ -236,7 +236,7 @@ class DB:
         now = time.time()
         with self.lock:
             cur = self.conn.execute(
-                "INSERT INTO cases(name, created, updated) VALUES(?,?,?)", (name.strip() or "Caso sin nombre", now, now)
+                "INSERT INTO cases(name, created, updated) VALUES(?,?,?)", (name.strip() or "Untitled case", now, now)
             )
             self._commit()
         return self.get_case(cur.lastrowid)
@@ -259,7 +259,7 @@ class DB:
             if layout is not None:
                 self.conn.execute("UPDATE cases SET layout=? WHERE id=?", (json.dumps(layout, ensure_ascii=False), case_id))
             if name is not None:
-                self.conn.execute("UPDATE cases SET name=? WHERE id=?", (name.strip() or "Caso sin nombre", case_id))
+                self.conn.execute("UPDATE cases SET name=? WHERE id=?", (name.strip() or "Untitled case", case_id))
             if notes is not None:
                 self.conn.execute("UPDATE cases SET notes=? WHERE id=?", (notes, case_id))
             self.touch(case_id)
@@ -277,7 +277,7 @@ class DB:
             self.conn.execute("DELETE FROM entities_fts WHERE case_id=?", (case_id,))
             self.conn.execute("DELETE FROM cases WHERE id=?", (case_id,))
 
-    # ---------- entidades ----------
+    # ---------- entities ----------
     @staticmethod
     def _entity(row) -> dict:
         attrs = json.loads(row["attrs"] or "{}") if isinstance(row["attrs"], str) else (row["attrs"] or {})
@@ -366,7 +366,7 @@ class DB:
         return ent, created
 
     def update_attrs(self, case_id: int, eid: str, attrs: dict, replace: bool = False) -> dict | None:
-        """Fusiona atributos; con replace=True las claves dadas se sobrescriben (o se borran si valen None)."""
+        """Merges attributes; with replace=True the given keys are overwritten (or deleted when their value is None)."""
         with self.lock:
             row = self.conn.execute("SELECT * FROM entities WHERE case_id=? AND id=?", (case_id, eid)).fetchone()
             if not row:
@@ -419,7 +419,7 @@ class DB:
                 self.conn.execute(f"DELETE FROM entities_fts WHERE case_id=? AND entity_id IN ({ph})", (case_id, *chunk))
         return n
 
-    # ---------- relaciones y ejecuciones ----------
+    # ---------- relations and runs ----------
     def add_edge(self, case_id: int, src: str, dst: str, label: str, source: str) -> bool:
         with self.lock:
             cur = self.conn.execute(
@@ -458,7 +458,7 @@ class DB:
         }
 
     def completed_modules(self, case_id: int, eid: str, statuses: tuple[str, ...] = ("ok", "empty")) -> set[str]:
-        """Consultas puntuales (D4): devuelve los módulos ya ejecutados sobre una entidad."""
+        """Spot checks (D4): returns the modules already run on an entity."""
         ph = ",".join("?" for _ in statuses)
         with self.lock:
             rows = self.conn.execute(
@@ -470,7 +470,7 @@ class DB:
     def entities_without_run(
         self, case_id: int, module: str, statuses: tuple[str, ...] = ("ok", "empty", "skipped")
     ) -> list[dict]:
-        """Consultas puntuales (D4): entidades del caso que aún no ejecutaron el módulo dado."""
+        """Spot checks (D4): case entities that have not run the given module yet."""
         ph = ",".join("?" for _ in statuses)
         with self.lock:
             rows = self.conn.execute(
@@ -493,7 +493,7 @@ class DB:
             "meta": self.all_entity_meta(case_id),
         }
 
-    # ---------- historial, metadatos, FTS5, merge, evidencia, watchlists ----------
+    # ---------- history, metadata, FTS5, merge, evidence, watchlists ----------
     def get_entity_history(self, case_id: int, eid: str, limit: int = 50) -> list[dict]:
         with self.lock:
             rows = self.conn.execute(
@@ -719,7 +719,7 @@ class DB:
             rows = self.conn.execute("SELECT * FROM opsec_rules ORDER BY id DESC").fetchall()
         return [dict(r) for r in rows]
 
-    def add_opsec_rule(self, name: str, pattern: str, kind: str = "regex", severity: str = "media") -> dict:
+    def add_opsec_rule(self, name: str, pattern: str, kind: str = "regex", severity: str = "medium") -> dict:
         now = time.time()
         with self.lock:
             cur = self.conn.execute(

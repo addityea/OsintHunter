@@ -20,42 +20,42 @@ def _vcard(entity: dict) -> dict:
     return out
 
 
-ROLE_NAMES = {"registrant": "Titular", "administrative": "Administrativo", "technical": "Técnico",
-              "registrar": "Registrador", "abuse": "Abuso", "billing": "Facturación"}
+ROLE_NAMES = {"registrant": "Registrant", "administrative": "Administrative", "technical": "Technical",
+              "registrar": "Registrar", "abuse": "Abuse", "billing": "Billing"}
 
 
 def add_page(ctx, page: dict, headers, html: str, parent: str | None = None) -> None:
-    """Vuelca lo encontrado en una página web al grafo."""
+    """Pushes what was found on a web page into the graph."""
     from .username import PROFILE_URLS
 
     ctx.enrich({
-        "Título web": page["title"],
-        "Descripción web": page["description"],
-        "Tecnologías": tech_from_response(headers, html) + ([page["generator"]] if page["generator"] else []),
-        "IDs de analítica/publicidad": find_analytics_ids(html),
+        "Web title": page["title"],
+        "Web description": page["description"],
+        "Technologies": tech_from_response(headers, html) + ([page["generator"]] if page["generator"] else []),
+        "Analytics/ads IDs": find_analytics_ids(html),
     }, eid=parent)
     from .enrich import DISCORD_INVITE
 
     for e in page["emails"][:30]:
-        ctx.add("email", e, rel="email en la web", parent=parent)
+        ctx.add("email", e, rel="email on web", parent=parent)
     for rut, context in page.get("ruts", [])[:20]:
-        ctx.add("rut", rut, {"Contexto en la web": [context]}, rel="RUT en la web", parent=parent, pivot=False)
+        ctx.add("rut", rut, {"Contexto en la web": [context]}, rel="RUT on web", parent=parent, pivot=False)
     for l in [l for l in page["external_links"] if DISCORD_INVITE.match(l)][:5]:
-        ctx.add("url", l, {"_links": [["Abrir", l]]}, rel="invitación de Discord", parent=parent, pivot=False)
+        ctx.add("url", l, {"_links": [["Open", l]]}, rel="Discord invite", parent=parent, pivot=False)
     for platform, user, url in page["socials"][:30]:
         tpl = PROFILE_URLS.get(platform)
         acc = ctx.add("account", tpl.format(user) if tpl else url,
-                      {"Plataforma": platform, "Usuario": user, "_links": [["Abrir perfil", url]]},
-                      rel="red social en la web", parent=parent, pivot=False)
+                      {"Platform": platform, "Username": user, "_links": [["Open profile", url]]},
+                      rel="social network on web", parent=parent, pivot=False)
         if acc and platform not in ("LinkedIn", "Facebook"):
-            ctx.add("username", user, rel="usuario", parent=acc, pivot=False)
+            ctx.add("username", user, rel="user", parent=acc, pivot=False)
 
 
 @register
 class DnsRecords(Module):
     name = "dns_records"
-    title = "Registros DNS"
-    description = "A, AAAA, MX, NS, TXT, SOA, CAA y DMARC; extrae IPs, servidores y servicios verificados en TXT."
+    title = "DNS records"
+    description = "A, AAAA, MX, NS, TXT, SOA, CAA and DMARC; extracts IPs, servers and services verified in TXT."
     inputs = ("domain",)
     sources = ("DNS",)
 
@@ -66,47 +66,47 @@ class DnsRecords(Module):
         dmarc = await resolve(f"_dmarc.{d}", "TXT")
         ctx.enrich({f"DNS {t}": v for t, v in results.items() if v} | ({"DMARC": dmarc} if dmarc else {}))
         for ip in results["A"] + results["AAAA"]:
-            ctx.add("ip", ip, rel="resuelve a")
+            ctx.add("ip", ip, rel="resolves to")
         for mx in results["MX"]:
             host = mx.split()[-1].rstrip(".")
             if host and host != d:
-                ctx.add("domain", host, {"Rol": "Servidor de correo"}, rel="MX", pivot=False)
+                ctx.add("domain", host, {"Role": "Mail server"}, rel="MX", pivot=False)
         for ns in results["NS"]:
-            ctx.add("domain", ns.rstrip("."), {"Rol": "Servidor DNS"}, rel="NS", pivot=False)
+            ctx.add("domain", ns.rstrip("."), {"Role": "DNS server"}, rel="NS", pivot=False)
         verified = []
         for txt in results["TXT"]:
             m = re.match(r"^([a-z0-9\-_]+)-(?:site-)?verification=", txt, re.IGNORECASE)
             if m:
                 verified.append(m.group(1))
             for inc in re.findall(r"include:([^\s]+)", txt):
-                ctx.add("domain", inc, {"Rol": "Proveedor autorizado en SPF"}, rel="SPF", pivot=False)
+                ctx.add("domain", inc, {"Role": "Authorized provider in SPF"}, rel="SPF", pivot=False)
         if verified:
             ctx.enrich({"Servicios verificados (TXT)": sorted(set(verified))})
         for rec in dmarc:
             for mail in re.findall(r"mailto:([^,;\s!]+)", rec):
-                ctx.add("email", mail.lower(), {"Rol": "Recibe informes DMARC"}, rel="DMARC", pivot=False)
+                ctx.add("email", mail.lower(), {"Role": "Receives DMARC reports"}, rel="DMARC", pivot=False)
 
 
 @register
 class Rdap(Module):
     name = "rdap"
     title = "WHOIS (RDAP)"
-    description = "Registrador, fechas de alta y caducidad, estado y contactos no ocultos."
+    description = "Registrar, creation and expiry dates, status and non-redacted contacts."
     inputs = ("domain",)
     sources = ("RDAP (rdap.org)",)
 
     async def run(self, ctx):
         st, d = await ctx.get_json(f"https://rdap.org/domain/{ctx.value}")
         if st != 200 or not isinstance(d, dict):
-            ctx.message = "El registro no publica RDAP para este dominio" if st == 404 else f"RDAP respondió {st}"
+            ctx.message = "The registry doesn't publish RDAP for this domain" if st == 404 else f"RDAP answered {st}"
             return
         events = {e.get("eventAction"): (e.get("eventDate") or "")[:10] for e in d.get("events") or []}
         attrs = {
-            "Alta": events.get("registration"),
+            "Registered": events.get("registration"),
             "Caduca": events.get("expiration"),
-            "Última modificación": events.get("last changed"),
-            "Estado": d.get("status"),
-            "DNSSEC": "Sí" if (d.get("secureDNS") or {}).get("delegationSigned") else None,
+            "Last modified": events.get("last changed"),
+            "Status": d.get("status"),
+            "DNSSEC": "Yes" if (d.get("secureDNS") or {}).get("delegationSigned") else None,
         }
         for ent in d.get("entities") or []:
             roles = ent.get("roles") or []
@@ -121,7 +121,7 @@ class Rdap(Module):
             label = "/".join(ROLE_NAMES.get(r, r) for r in roles)
             org = card.get("org") or card.get("fn")
             if org:
-                ctx.add("organization", org, {"Rol WHOIS": label, "Dirección": card.get("adr"), "Teléfono": card.get("tel")},
+                ctx.add("organization", org, {"Rol WHOIS": label, "Address": card.get("adr"), "Phone": card.get("tel")},
                         rel=f"WHOIS {label}")
             if card.get("email"):
                 ctx.add("email", card["email"], {"Rol WHOIS": label}, rel=f"WHOIS {label}")
@@ -131,8 +131,8 @@ class Rdap(Module):
 @register
 class Subdomains(Module):
     name = "subdomains"
-    title = "Subdominios (certificados)"
-    description = "Subdominios descubiertos en los registros públicos de certificados TLS."
+    title = "Subdomains (certificates)"
+    description = "Subdomains found in public TLS certificate logs."
     inputs = ("domain",)
     sources = ("crt.sh", "CertSpotter")
     timeout = 90
@@ -164,18 +164,18 @@ class Subdomains(Module):
         interesting = re.compile(r"(admin|vpn|dev|test|stag|intranet|mail|portal|api|panel|git|jenkins|old|backup|beta|internal)")
         ordered = sorted(subs, key=lambda s: (not interesting.search(s), s))
         for s in ordered[:60]:
-            ctx.add("domain", s, {"Rol": "Subdominio"}, rel="subdominio", pivot=False)
+            ctx.add("domain", s, {"Role": "Subdomain"}, rel="subdomain", pivot=False)
         if len(subs) > 60:
-            ctx.message = f"{len(subs)} subdominios (60 en el grafo, lista completa en la ficha)"
+            ctx.message = f"{len(subs)} subdomains (60 in the graph, full list in the details)"
 
 
 @register
 class Website(Module):
     name = "website"
-    title = "Sitio web"
-    description = "Título, tecnologías, emails, redes sociales e IDs de analítica de la web del dominio."
+    title = "Website"
+    description = "Title, technologies, emails, social networks and analytics IDs of the domain's website."
     inputs = ("domain",)
-    sources = ("HTTP directo",)
+    sources = ("Direct HTTP",)
 
     async def run(self, ctx):
         r = None
@@ -186,19 +186,19 @@ class Website(Module):
             except httpx.HTTPError:
                 continue
         if r is None:
-            ctx.message = "La web no responde"
+            ctx.message = "The website doesn't respond"
             return
         html = r.text[:2_000_000]
         page = parse_page(html, str(r.url))
-        ctx.enrich({"Web: estado HTTP": r.status_code, "Web: URL final": str(r.url)})
+        ctx.enrich({"Web: HTTP status": r.status_code, "Web: final URL": str(r.url)})
         add_page(ctx, page, r.headers, html)
 
 
 @register
 class Wayback(Module):
     name = "wayback"
-    title = "Archivo histórico (Wayback)"
-    description = "Primera y última captura en archive.org y número de capturas."
+    title = "Historical archive (Wayback)"
+    description = "First and last capture on archive.org and number of captures."
     inputs = ("domain", "url")
     sources = ("Internet Archive",)
     timeout = 45
@@ -212,12 +212,12 @@ class Wayback(Module):
         stamps = [r[0] for r in rows[1:]]
         fmt = lambda s: f"{s[:4]}-{s[4:6]}-{s[6:8]}"
         ctx.enrich({
-            "Wayback: primera captura": fmt(stamps[0]),
-            "Wayback: última captura": fmt(stamps[-1]),
+            "Wayback: first capture": fmt(stamps[0]),
+            "Wayback: last capture": fmt(stamps[-1]),
             "Wayback: meses con capturas": len(stamps),
             "_links": [
-                ["Primera captura", f"https://web.archive.org/web/{stamps[0]}/{target}"],
-                ["Todas las capturas", f"https://web.archive.org/web/*/{target}*"],
+                ["First capture", f"https://web.archive.org/web/{stamps[0]}/{target}"],
+                ["All captures", f"https://web.archive.org/web/*/{target}*"],
             ],
         })
 

@@ -28,7 +28,7 @@ def analyze_graph(case_id: int) -> dict[str, Any]:
         import networkx as nx  # type: ignore
         from networkx.algorithms.community import greedy_modularity_communities  # type: ignore
     except ImportError:
-        return {"error": "networkx no instalado", "communities": [], "bridges": []}
+        return {"error": "networkx not installed", "communities": [], "bridges": []}
 
     G, ents, _ = _build_nx(case_id)
     if G.number_of_nodes() == 0:
@@ -91,7 +91,7 @@ def shortest_path(case_id: int, src: str, dst: str) -> dict[str, Any]:
         edge_map[(ed["dst"], ed["src"])] = ed["label"]
 
     path_edges = [
-        {"src": path[i], "dst": path[i + 1], "label": edge_map.get((path[i], path[i + 1]), "relacionado")}
+        {"src": path[i], "dst": path[i + 1], "label": edge_map.get((path[i], path[i + 1]), "related")}
         for i in range(len(path) - 1)
     ]
     return {
@@ -121,7 +121,7 @@ def activity_heatmap(case_id: int) -> dict[str, Any]:
             except Exception:
                 pass
 
-    # Ventana de sueño estimada (6 horas consecutivas con menor actividad)
+    # Estimated sleep window (6 consecutive hours with the least activity)
     sleep_start = 0
     if total > 0:
         min_sum = float("inf")
@@ -131,7 +131,7 @@ def activity_heatmap(case_id: int) -> dict[str, Any]:
                 min_sum = s
                 sleep_start = h
     sleep_end = (sleep_start + 6) % 24
-    # Estimación gruesa de offset UTC asumiendo sueño centrado en ~03:00 local
+    # Rough UTC offset estimate assuming sleep centred on ~03:00 local time
     sleep_mid = (sleep_start + 3) % 24
     utc_offset = (3 - sleep_mid)
     if utc_offset > 12:
@@ -176,7 +176,7 @@ def compare_entities(case_id: int, eid_a: str, eid_b: str) -> dict[str, Any]:
     ea = ents.get(eid_a)
     eb = ents.get(eid_b)
     if not ea or not eb:
-        return {"error": "Entidad no encontrada"}
+        return {"error": "Entity not found"}
 
     adj: dict[str, set[str]] = {eid_a: set(), eid_b: set()}
     for ed in g_data["edges"]:

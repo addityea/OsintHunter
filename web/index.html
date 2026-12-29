@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,139 +13,138 @@
 <header class="topbar">
   <div class="brand"><img class="logo" src="favicon.svg" alt=""><span>OSINT</span><b>HUNTER</b><span class="ver-badge">2.0</span></div>
   <div class="case-bar">
-    <select id="caseSelect" title="Caso abierto"></select>
-    <button id="newCaseBtn" class="ghost">+ Nuevo</button>
+    <select id="caseSelect" title="Open case"></select>
+    <button id="newCaseBtn" class="ghost">+ New</button>
     <div class="menu-drop">
-      <button type="button" class="ghost icon menu-trigger" title="Opciones del caso">⋯</button>
+      <button type="button" class="ghost icon menu-trigger" title="Case options">⋯</button>
       <div class="menu-list">
-        <button type="button" id="renameCaseBtn" class="menu-item">✎ Renombrar caso</button>
-        <button type="button" id="mergeCaseBtn" class="menu-item">⇄ Fusionar con otro caso…</button>
-        <button type="button" id="importBtn" class="menu-item">📂 Importar caso JSON…</button>
+        <button type="button" id="renameCaseBtn" class="menu-item">✎ Rename case</button>
+        <button type="button" id="mergeCaseBtn" class="menu-item">⇄ Merge with another case…</button>
+        <button type="button" id="importBtn" class="menu-item">📂 Import case JSON…</button>
         <div class="menu-sep"></div>
-        <button type="button" id="deleteCaseBtn" class="menu-item" style="color:var(--err)">✕ Eliminar caso</button>
+        <button type="button" id="deleteCaseBtn" class="menu-item" style="color:var(--err)">✕ Delete case</button>
       </div>
     </div>
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="top-actions">
-    <button class="led-pill" id="sysStatusPill" title="Estado de módulos locales (clic para abrir Ajustes)"><span class="led" id="sysLedDot"></span><span id="sysLedText">Local</span></button>
-    <button id="cmdBtn" class="ghost small" title="Búsqueda rápida y comandos (Ctrl+K)">⌘ Ctrl+K</button>
-    <button id="helpBtn" class="ghost icon" title="Atajos de teclado (?)">?</button>
-    <button id="langBtn" class="ghost small" data-notr title="Idioma / Language"></button>
-    <button id="settingsBtn" class="small" title="Ajustes, red, IA y claves API">Ajustes</button>
+    <button class="led-pill" id="sysStatusPill" title="Local modules status (click to open Settings)"><span class="led" id="sysLedDot"></span><span id="sysLedText">Local</span></button>
+    <button id="cmdBtn" class="ghost small" title="Quick search and commands (Ctrl+K)">⌘ Ctrl+K</button>
+    <button id="helpBtn" class="ghost icon" title="Keyboard shortcuts (?)">?</button>
+    <button id="settingsBtn" class="small" title="Settings, network, AI and API keys">Settings</button>
   </div>
 </header>
 
 <main class="layout">
-  <nav class="nav-rail" id="navRail" aria-label="Espacios de trabajo">
-    <button class="rail-btn active" data-view="graph" title="Grafo de investigación (1)">🕸<span>Grafo</span></button>
-    <button class="rail-btn" data-view="list" title="Tabla, Comparador y Notas (2)">📋<span>Datos</span></button>
-    <button class="rail-btn" data-view="map" title="Mapa y Cronología (3)">🗺<span>Mapa</span></button>
-    <button class="rail-btn" data-view="global" title="Buscador Global, Imágenes y Datasets (4)">🔎<span>Buscar</span></button>
-    <button class="rail-btn" data-view="lab" title="Dossier, Forense, GEOINT, ACH y OPSEC (5)">🔬<span>Lab</span></button>
-    <button class="rail-btn" data-view="ai" title="Copiloto y Chat IA (6)">🤖<span>IA</span></button>
+  <nav class="nav-rail" id="navRail" aria-label="Workspaces">
+    <button class="rail-btn active" data-view="graph" title="Investigation graph (1)">🕸<span>Graph</span></button>
+    <button class="rail-btn" data-view="list" title="Table, Comparator and Notes (2)">📋<span>Data</span></button>
+    <button class="rail-btn" data-view="map" title="Map and Timeline (3)">🗺<span>Map</span></button>
+    <button class="rail-btn" data-view="global" title="Global Search, Images and Datasets (4)">🔎<span>Search</span></button>
+    <button class="rail-btn" data-view="lab" title="Dossier, Forensics, GEOINT, ACH and OPSEC (5)">🔬<span>Lab</span></button>
+    <button class="rail-btn" data-view="ai" title="AI Copilot and Chat (6)">🤖<span>AI</span></button>
     <div class="rail-spacer"></div>
-    <button class="rail-btn small" id="toggleLeftBtn" title="Ocultar/mostrar panel izquierdo ([)">[</button>
-    <button class="rail-btn small" id="toggleRightBtn" title="Ocultar/mostrar inspector derecho (])">]</button>
+    <button class="rail-btn small" id="toggleLeftBtn" title="Hide/show left panel ([)">[</button>
+    <button class="rail-btn small" id="toggleRightBtn" title="Hide/show right inspector (])">]</button>
   </nav>
   <aside class="left" id="leftPanel">
     <form id="searchForm" class="card">
-      <div class="card-title"><span>Investigar</span><span id="presetBadge" class="muted" style="font-size:10px;text-transform:none;letter-spacing:0">Estándar</span></div>
+      <div class="card-title"><span>Investigate</span><span id="presetBadge" class="muted" style="font-size:10px;text-transform:none;letter-spacing:0">Standard</span></div>
       <input id="searchInput" autocomplete="off" spellcheck="false"
-             placeholder="usuario, email, teléfono, nombre, RUT, dominio, IP…">
-      <button type="submit" class="primary">Investigar objetivo</button>
-      <div id="universalDropzone" class="dropzone" title="Arrastra o pega (Ctrl+V) imagen, PDF, DOCX, EML, audio/video o ZIP">
-        <span>📎 Soltar o pegar archivo (Ctrl+V)</span>
+             placeholder="username, email, phone, name, RUT, domain, IP…">
+      <button type="submit" class="primary">Investigate target</button>
+      <div id="universalDropzone" class="dropzone" title="Drag or paste (Ctrl+V) an image, PDF, DOCX, EML, audio/video or ZIP">
+        <span>📎 Drop or paste file (Ctrl+V)</span>
         <input type="file" id="imageInput" hidden>
       </div>
       <details class="adv-opts">
-        <summary>Opciones avanzadas y correo/audio</summary>
+        <summary>Advanced options and email/audio</summary>
         <div class="adv-opts-body">
           <div class="row">
-            <select id="typeSelect" title="Tipo de dato"></select>
-            <select id="depthSelect" title="Pivotado automático">
-              <option value="0">Sólo objetivo</option>
-              <option value="1">+1 salto</option>
-              <option value="2">+2 saltos</option>
+            <select id="typeSelect" title="Data type"></select>
+            <select id="depthSelect" title="Automatic pivoting">
+              <option value="0">Target only</option>
+              <option value="1">+1 hop</option>
+              <option value="2">+2 hops</option>
             </select>
           </div>
-          <select id="presetSelect" title="Alcance de investigación">
-            <option value="standard">Alcance: Estándar</option>
-            <option value="fast">Alcance: Rápido</option>
-            <option value="deep">Alcance: A fondo (3000+ sitios)</option>
-            <option value="infra">Alcance: Infraestructura</option>
-            <option value="chile">Alcance: Chile</option>
-            <option value="crypto">Alcance: Cripto</option>
+          <select id="presetSelect" title="Investigation scope">
+            <option value="standard">Scope: Standard</option>
+            <option value="fast">Scope: Fast</option>
+            <option value="deep">Scope: Deep (3000+ sites)</option>
+            <option value="infra">Scope: Infrastructure</option>
+            <option value="chile">Scope: Chile</option>
+            <option value="crypto">Scope: Crypto</option>
           </select>
           <div class="row compact-actions">
-            <button type="button" id="emailHeadersBtn" class="ghost small">Pegar cabeceras email</button>
-            <button type="button" id="transcribeBtn" class="ghost small">Transcribir audio</button>
+            <button type="button" id="emailHeadersBtn" class="ghost small">Paste email headers</button>
+            <button type="button" id="transcribeBtn" class="ghost small">Transcribe audio</button>
             <input type="file" id="transcribeInput" accept="audio/*,video/*" hidden>
           </div>
         </div>
       </details>
     </form>
     <div class="card sources">
-      <div class="card-title"><span>Fuentes consultadas</span> <span id="jobStatus"></span></div>
+      <div class="card-title"><span>Sources queried</span> <span id="jobStatus"></span></div>
       <div id="scanProgress" class="scan-progress hidden">
         <div class="scan-progress-top">
           <span id="scanProgText" class="small">0/0 (0%)</span>
           <span id="scanProgEta" class="muted small"></span>
-          <button id="cancelJobBtn" type="button" class="ghost small danger" title="Cancelar el escaneo activo">✕ Cancelar</button>
+          <button id="cancelJobBtn" type="button" class="ghost small danger" title="Cancel active scan">✕ Cancel</button>
         </div>
         <div class="prog-track"><div id="scanProgFill" class="prog-fill" style="width:0%"></div></div>
       </div>
-      <div id="sourcesList" class="sources-list"><div class="muted small">Aún no hay consultas.</div></div>
+      <div id="sourcesList" class="sources-list"><div class="muted small">No queries yet.</div></div>
     </div>
   </aside>
 
   <section class="center">
     <div class="tabs graph-bar" id="graphBar">
       <div class="menu-drop">
-        <button type="button" class="ghost small menu-trigger">⚡ Acciones ▾</button>
+        <button type="button" class="ghost small menu-trigger">⚡ Actions ▾</button>
         <div class="menu-list">
-          <button id="readBtn" class="menu-item hidden">Leer perfiles</button>
-          <button id="aiBtn" class="menu-item">Verificar con IA</button>
-          <button id="communitiesBtn" class="menu-item">Comunidades (Louvain)</button>
-          <button id="centralityBtn" class="menu-item">Centralidad (puentes)</button>
-          <button id="shortestPathBtn" class="menu-item">Camino más corto…</button>
-          <button id="canariesBtn" class="menu-item">Salud de sitios (Canarios)</button>
+          <button id="readBtn" class="menu-item hidden">Read profiles</button>
+          <button id="aiBtn" class="menu-item">Verify with AI</button>
+          <button id="communitiesBtn" class="menu-item">Communities (Louvain)</button>
+          <button id="centralityBtn" class="menu-item">Centrality (bridges)</button>
+          <button id="shortestPathBtn" class="menu-item">Shortest path…</button>
+          <button id="canariesBtn" class="menu-item">Site health (Canaries)</button>
         </div>
       </div>
       <div class="menu-drop">
-        <button type="button" class="ghost small menu-trigger">👁 Vista ▾</button>
+        <button type="button" class="ghost small menu-trigger">👁 View ▾</button>
         <div class="menu-list">
-          <label class="menu-check"><input type="checkbox" id="hideLowChk"> Ocultar confianza baja</label>
+          <label class="menu-check"><input type="checkbox" id="hideLowChk"> Hide low confidence</label>
           <div class="menu-sep"></div>
-          <select id="groupSel" class="small" title="Agrupar nodos">
-            <option value="">Agrupar…</option>
-            <option value="roots">Una burbuja por cada búsqueda</option>
-            <option value="platform">Burbujas de cuentas por usuario</option>
-            <option value="alias">Burbujas por familia de alias</option>
-            <option value="collapseBig">Plegar nodos con muchos resultados</option>
-            <option value="collapseGroups">Plegar todas las burbujas</option>
-            <option value="expand">Desplegar todo</option>
-            <option value="ungroup">Quitar todas las burbujas</option>
+          <select id="groupSel" class="small" title="Group nodes">
+            <option value="">Group…</option>
+            <option value="roots">One bubble per search</option>
+            <option value="platform">Account bubbles per username</option>
+            <option value="alias">Bubbles by alias family</option>
+            <option value="collapseBig">Collapse nodes with many results</option>
+            <option value="collapseGroups">Collapse all bubbles</option>
+            <option value="expand">Expand all</option>
+            <option value="ungroup">Remove all bubbles</option>
           </select>
-          <select id="cleanSel" class="small" title="Limpiar nodos">
-            <option value="">Limpiar…</option>
-            <option value="low">Eliminar confianza baja</option>
-            <option value="discarded">Eliminar descartadas</option>
-            <option value="orphans">Eliminar nodos sueltos</option>
-            <option value="unreviewed">Eliminar sin revisar</option>
+          <select id="cleanSel" class="small" title="Clean nodes">
+            <option value="">Clean…</option>
+            <option value="low">Delete low confidence</option>
+            <option value="discarded">Delete discarded</option>
+            <option value="orphans">Delete orphan nodes</option>
+            <option value="unreviewed">Delete unreviewed</option>
           </select>
           <div class="menu-sep"></div>
-          <button id="fitBtn" class="menu-item">Encuadrar (F)</button>
-          <button id="layoutBtn" class="menu-item">Reordenar</button>
+          <button id="fitBtn" class="menu-item">Fit to screen (F)</button>
+          <button id="layoutBtn" class="menu-item">Rearrange</button>
         </div>
       </div>
       <div class="menu-drop">
-        <button type="button" class="ghost small menu-trigger">⬇ Exportar ▾</button>
+        <button type="button" class="ghost small menu-trigger">⬇ Export ▾</button>
         <div class="menu-list">
-          <button id="reportBtn" class="menu-item">Informe HTML</button>
-          <button class="menu-item export-fmt" data-fmt="pdf">PDF nativo</button>
-          <button id="pngBtn" class="menu-item">PNG del grafo</button>
-          <button id="exportBtn" class="menu-item">JSON completo</button>
+          <button id="reportBtn" class="menu-item">HTML report</button>
+          <button class="menu-item export-fmt" data-fmt="pdf">Native PDF</button>
+          <button id="pngBtn" class="menu-item">Graph PNG</button>
+          <button id="exportBtn" class="menu-item">Full JSON</button>
           <div class="menu-sep"></div>
           <button class="menu-item export-fmt" data-fmt="csv">CSV</button>
           <button class="menu-item export-fmt" data-fmt="gexf">Gephi (GEXF)</button>
@@ -163,35 +162,35 @@
       <div id="cy"></div>
       <div id="selBar" class="selbar hidden">
         <span id="selCount"></span>
-        <button id="selGroup" class="small" title="Mete los nodos seleccionados en una burbuja con nombre">Agrupar en burbuja</button>
-        <button id="selDelete" class="small danger-solid">Eliminar</button>
-        <button id="selClear" class="ghost small">Quitar selección</button>
+        <button id="selGroup" class="small" title="Put the selected nodes in a named bubble">Group into bubble</button>
+        <button id="selDelete" class="small danger-solid">Delete</button>
+        <button id="selClear" class="ghost small">Clear selection</button>
       </div>
-      <div id="selHint" class="selhint muted small">Ctrl+clic suma nodos · Shift+arrastrar selecciona un área · Supr borra la selección · doble clic en una burbuja la pliega</div>
+      <div id="selHint" class="selhint muted small">Ctrl+click adds nodes · Shift+drag selects an area · Del deletes the selection · double-click on a bubble collapses it</div>
       <div id="legend" class="legend"></div>
       <div id="emptyState" class="empty">
         <img class="empty-logo" src="favicon.svg" alt="">
-        <h2>Empieza la cacería</h2>
-        <p>Escribe un usuario, email, teléfono, nombre completo, RUT, patente, dominio, IP, URL, hash o cartera de criptomonedas.
-          El tipo se detecta solo.</p>
-        <p class="muted">Haz clic en un nodo para ver sus datos, doble clic para investigarlo, y pasa el ratón por encima para ver sus conexiones.</p>
+        <h2>Start the hunt</h2>
+        <p>Enter a username, email, phone, full name, RUT, license plate, domain, IP, URL, hash or crypto wallet.
+          The type is detected automatically.</p>
+        <p class="muted">Click a node to see its data, double-click to investigate it, and hover over it to see its connections.</p>
       </div>
     </div>
     <div id="listView" class="view hidden">
-      <div class="list-tools"><input id="listFilter" placeholder="Filtrar entidades… (ej. «steam», «cuenta», «sherlock»)">
-        <button id="listDelete" class="small danger-solid" disabled>Eliminar marcadas</button></div>
+      <div class="list-tools"><input id="listFilter" placeholder="Filter entities… (e.g. «steam», «account», «sherlock»)">
+        <button id="listDelete" class="small danger-solid" disabled>Delete selected</button></div>
       <div class="table-wrap"><table id="entityTable"></table></div>
     </div>
     <div id="mapView" class="view hidden">
       <div id="map"></div>
       <div id="mapEmpty" class="empty">
         <div class="empty-box">
-          <h3>Sin ubicaciones en el mapa</h3>
-          <p class="muted">Aún no hay ubicaciones con coordenadas en este caso.</p>
-          <p class="muted small">Las coordenadas se obtienen al investigar direcciones IP, ubicaciones de perfiles, fotos de Flickr o imágenes con metadatos GPS (EXIF).</p>
+          <h3>No locations on the map</h3>
+          <p class="muted">There are no locations with coordinates in this case yet.</p>
+          <p class="muted small">Coordinates come from investigating IP addresses, profile locations, Flickr photos or images with GPS (EXIF) metadata.</p>
           <div class="empty-actions">
-            <button type="button" class="ghost small" data-empty-act="focus-search">Ir a nueva búsqueda</button>
-            <button type="button" class="ghost small" data-empty-act="upload-image">Analizar imagen (EXIF / GPS)</button>
+            <button type="button" class="ghost small" data-empty-act="focus-search">Go to new search</button>
+            <button type="button" class="ghost small" data-empty-act="upload-image">Analyze image (EXIF / GPS)</button>
           </div>
         </div>
       </div>
@@ -206,116 +205,116 @@
     <div id="watchView" class="view hidden panel-pad"></div>
     <div id="labView" class="view hidden panel-pad"></div>
     <div id="notesView" class="view hidden">
-      <textarea id="notesArea" placeholder="Notas del caso (se guardan solas)…"></textarea>
+      <textarea id="notesArea" placeholder="Case notes (auto-saved)…"></textarea>
     </div>
   </section>
 
   <aside class="right" id="details">
-    <div class="placeholder muted">Selecciona un nodo para ver sus datos.</div>
+    <div class="placeholder muted">Select a node to see its data.</div>
   </aside>
 </main>
 
 <dialog id="settingsDlg">
   <form method="dialog" id="settingsForm">
-    <h2>Ajustes</h2>
+    <h2>Settings</h2>
     <div class="dlg-tabs" id="settingsTabs">
       <button type="button" class="dlg-tab active" data-stab="general">General</button>
-      <button type="button" class="dlg-tab" data-stab="net">Red y Anonimato</button>
-      <button type="button" class="dlg-tab" data-stab="ai">IA y ML Local</button>
-      <button type="button" class="dlg-tab" data-stab="alerts">Alertas</button>
-      <button type="button" class="dlg-tab" data-stab="keys">Claves API</button>
+      <button type="button" class="dlg-tab" data-stab="net">Network & Anonymity</button>
+      <button type="button" class="dlg-tab" data-stab="ai">Local AI & ML</button>
+      <button type="button" class="dlg-tab" data-stab="alerts">Alerts</button>
+      <button type="button" class="dlg-tab" data-stab="keys">API Keys</button>
     </div>
 
     <div class="stab-pane" data-stab="general">
       <div class="settings-grid">
-        <label>País por defecto para teléfonos (ISO, ej. CL, AR, ES)
+        <label>Default country for phones (ISO, e.g. CL, AR, ES)
           <input name="default_region" maxlength="2" style="text-transform:uppercase">
         </label>
-        <label>Tiempo máximo por web en barrido de usuario (s)
+        <label>Max time per site in username sweep (s)
           <input name="username_timeout" type="number" min="5" max="60">
         </label>
-        <label>Máximo de entidades en pivotado automático
+        <label>Max entities in automatic pivoting
           <input name="max_pivot_entities" type="number" min="1" max="200">
         </label>
-        <label class="check"><input type="checkbox" name="sherlock_db"> Usar base de Sherlock (400+ sitios)</label>
-        <label class="check"><input type="checkbox" name="use_wmn"> Usar WhatsMyName (900+ sitios)</label>
-        <label class="check"><input type="checkbox" name="use_maigret"> Usar Maigret (3000+ sitios, más lento)</label>
-        <label class="check"><input type="checkbox" name="include_nsfw"> Incluir sitios para adultos</label>
+        <label class="check"><input type="checkbox" name="sherlock_db"> Use Sherlock DB (400+ sites)</label>
+        <label class="check"><input type="checkbox" name="use_wmn"> Use WhatsMyName (900+ sites)</label>
+        <label class="check"><input type="checkbox" name="use_maigret"> Use Maigret (3000+ sites, slower)</label>
+        <label class="check"><input type="checkbox" name="include_nsfw"> Include adult sites</label>
       </div>
     </div>
 
     <div class="stab-pane hidden" data-stab="net">
       <div class="settings-grid">
-        <label>Proxy HTTP/SOCKS5 <input name="http_proxy" placeholder="http://127.0.0.1:8080"></label>
-        <label>Proxy Tor SOCKS5 <input name="tor_proxy" placeholder="socks5://127.0.0.1:9050"></label>
-        <label>Caché HTTP local (segundos) <input name="http_cache_ttl" type="number" min="0" max="86400"></label>
-        <label>Límite de peticiones/seg por dominio <input name="domain_rate_limit" type="number" step="0.5" min="0.5" max="50"></label>
-        <label class="check"><input type="checkbox" name="use_tor"> Enrutar todo el tráfico por Tor</label>
-        <label class="check"><input type="checkbox" name="use_curl_cffi"> Usar curl_cffi (anti-WAF Chrome TLS)</label>
+        <label>HTTP/SOCKS5 proxy <input name="http_proxy" placeholder="http://127.0.0.1:8080"></label>
+        <label>Tor SOCKS5 proxy <input name="tor_proxy" placeholder="socks5://127.0.0.1:9050"></label>
+        <label>Local HTTP cache (seconds) <input name="http_cache_ttl" type="number" min="0" max="86400"></label>
+        <label>Requests/sec limit per domain <input name="domain_rate_limit" type="number" step="0.5" min="0.5" max="50"></label>
+        <label class="check"><input type="checkbox" name="use_tor"> Route all traffic through Tor</label>
+        <label class="check"><input type="checkbox" name="use_curl_cffi"> Use curl_cffi (anti-WAF Chrome TLS)</label>
       </div>
     </div>
 
     <div class="stab-pane hidden" data-stab="ai">
       <div class="settings-grid">
-        <label>Proveedor LLM
+        <label>LLM provider
           <select id="aiPreset">
-            <option value="">Personalizado</option>
-            <option value="http://localhost:11434/v1|llama3.1">Ollama (local, gratis)</option>
-            <option value="https://api.groq.com/openai/v1|llama-3.3-70b-versatile">Groq (gratis con clave)</option>
-            <option value="https://generativelanguage.googleapis.com/v1beta/openai|gemini-2.0-flash">Google Gemini (gratis con clave)</option>
+            <option value="">Custom</option>
+            <option value="http://localhost:11434/v1|llama3.1">Ollama (local, free)</option>
+            <option value="https://api.groq.com/openai/v1|llama-3.3-70b-versatile">Groq (free with key)</option>
+            <option value="https://generativelanguage.googleapis.com/v1beta/openai|gemini-2.0-flash">Google Gemini (free with key)</option>
             <option value="https://openrouter.ai/api/v1|meta-llama/llama-3.3-70b-instruct:free">OpenRouter</option>
             <option value="https://api.openai.com/v1|gpt-4o-mini">OpenAI</option>
           </select>
         </label>
         <div class="row">
-          <label>URL base <input name="ai_base_url" placeholder="http://localhost:11434/v1"></label>
-          <label>Modelo <input name="ai_model" placeholder="llama3.1"></label>
+          <label>Base URL <input name="ai_base_url" placeholder="http://localhost:11434/v1"></label>
+          <label>Model <input name="ai_model" placeholder="llama3.1"></label>
         </div>
-        <label>Modelo Whisper <input name="whisper_model" placeholder="base"></label>
-        <label class="check"><input type="checkbox" name="enable_ocr"> OCR local en imágenes (RapidOCR)</label>
-        <label class="check"><input type="checkbox" name="enable_whisper"> Transcripción local audio/video (Whisper)</label>
-        <label class="check"><input type="checkbox" name="enable_clip_photos"> Similitud visual CLIP ONNX (si instalado)</label>
-        <label class="check"><input type="checkbox" name="enable_face_match"> Reconocimiento facial local (opt-in)</label>
-        <label class="check"><input type="checkbox" name="enable_playwright"> Usar Playwright para capturas/SPA</label>
-        <label class="check"><input type="checkbox" name="playwright_profile"> Perfil persistente Playwright</label>
+        <label>Whisper model <input name="whisper_model" placeholder="base"></label>
+        <label class="check"><input type="checkbox" name="enable_ocr"> Local OCR on images (RapidOCR)</label>
+        <label class="check"><input type="checkbox" name="enable_whisper"> Local audio/video transcription (Whisper)</label>
+        <label class="check"><input type="checkbox" name="enable_clip_photos"> CLIP ONNX visual similarity (if installed)</label>
+        <label class="check"><input type="checkbox" name="enable_face_match"> Local face recognition (opt-in)</label>
+        <label class="check"><input type="checkbox" name="enable_playwright"> Use Playwright for captures/SPA</label>
+        <label class="check"><input type="checkbox" name="playwright_profile"> Persistent Playwright profile</label>
       </div>
     </div>
 
     <div class="stab-pane hidden" data-stab="alerts">
       <div class="settings-grid">
-        <label class="check"><input type="checkbox" name="alert_windows_toast"> Notificaciones Toast en Windows</label>
-        <label>Webhook de Discord <input name="alert_discord_webhook" placeholder="https://discord.com/api/webhooks/..."></label>
+        <label class="check"><input type="checkbox" name="alert_windows_toast"> Toast notifications on Windows</label>
+        <label>Discord webhook <input name="alert_discord_webhook" placeholder="https://discord.com/api/webhooks/..."></label>
         <label>Telegram Bot Token <input name="alert_telegram_token" placeholder="123456:ABC..."></label>
         <label>Telegram Chat ID <input name="alert_telegram_chat_id" placeholder="-100..."></label>
       </div>
     </div>
 
     <div class="stab-pane hidden" data-stab="keys">
-      <p class="muted small">Todas opcionales. Se guardan sólo en tu PC (carpeta <code>data</code>).</p>
+      <p class="muted small">All optional. Stored only on your PC (<code>data</code> folder).</p>
       <div id="keysList" class="keys-list"></div>
     </div>
 
     <div class="dlg-actions">
-      <button value="cancel" class="ghost">Cancelar</button>
-      <button id="saveSettingsBtn" value="save" class="primary">Guardar</button>
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="saveSettingsBtn" value="save" class="primary">Save</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="pivotDlg">
   <form method="dialog">
-    <h2 id="pivotTitle">Investigar</h2>
+    <h2 id="pivotTitle">Investigate</h2>
     <div id="pivotModules" class="pivot-modules"></div>
-    <label>Pivotado automático
+    <label>Automatic pivoting
       <select id="pivotDepth">
-        <option value="0">Sólo esta entidad</option>
-        <option value="1">+1 salto automático</option>
-        <option value="2">+2 saltos automáticos</option>
+        <option value="0">This entity only</option>
+        <option value="1">+1 automatic hop</option>
+        <option value="2">+2 automatic hops</option>
       </select>
     </label>
     <div class="dlg-actions">
-      <button value="cancel" class="ghost">Cancelar</button>
-      <button id="pivotRunBtn" value="run" class="primary">Investigar</button>
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="pivotRunBtn" value="run" class="primary">Investigate</button>
     </div>
   </form>
 </dialog>
@@ -323,7 +322,7 @@
 <dialog id="cmdDlg" class="cmd-dlg">
   <div class="cmd-head">
     <span class="cmd-icon">⌘</span>
-    <input id="cmdInput" autocomplete="off" spellcheck="false" placeholder="Escribe un comando, busca un nodo o investiga un valor…">
+    <input id="cmdInput" autocomplete="off" spellcheck="false" placeholder="Type a command, search a node or investigate a value…">
     <kbd class="kbd">Esc</kbd>
   </div>
   <div id="cmdList" class="cmd-list"></div>
@@ -331,21 +330,21 @@
 
 <dialog id="shortcutsDlg" class="shortcuts-dlg">
   <form method="dialog">
-    <h2>Atajos de teclado</h2>
+    <h2>Keyboard shortcuts</h2>
     <div class="shortcuts-grid">
-      <div class="sc-row"><kbd class="kbd">Ctrl + K</kbd><span>Abrir paleta de comandos</span></div>
-      <div class="sc-row"><kbd class="kbd">?</kbd><span>Mostrar atajos de teclado</span></div>
-      <div class="sc-row"><kbd class="kbd">/</kbd><span>Enfocar nueva búsqueda</span></div>
-      <div class="sc-row"><kbd class="kbd">1 – 5</kbd><span>Cambiar vista (Grafo, Lista, Mapa, Cronología, Notas)</span></div>
-      <div class="sc-row"><kbd class="kbd">F</kbd><span>Encuadrar el grafo en pantalla</span></div>
-      <div class="sc-row"><kbd class="kbd">Supr</kbd><span>Eliminar nodos seleccionados (con opción de deshacer)</span></div>
-      <div class="sc-row"><kbd class="kbd">Ctrl + clic</kbd><span>Sumar o quitar nodos de la selección</span></div>
-      <div class="sc-row"><kbd class="kbd">Shift + arrastrar</kbd><span>Seleccionar un área del grafo</span></div>
-      <div class="sc-row"><kbd class="kbd">Doble clic</kbd><span>Investigar nodo o plegar/desplegar burbuja</span></div>
-      <div class="sc-row"><kbd class="kbd">Esc</kbd><span>Cerrar diálogo o limpiar selección</span></div>
+      <div class="sc-row"><kbd class="kbd">Ctrl + K</kbd><span>Open command palette</span></div>
+      <div class="sc-row"><kbd class="kbd">?</kbd><span>Show keyboard shortcuts</span></div>
+      <div class="sc-row"><kbd class="kbd">/</kbd><span>Focus new search</span></div>
+      <div class="sc-row"><kbd class="kbd">1 – 5</kbd><span>Switch view (Graph, List, Map, Timeline, Notes)</span></div>
+      <div class="sc-row"><kbd class="kbd">F</kbd><span>Fit graph to screen</span></div>
+      <div class="sc-row"><kbd class="kbd">Del</kbd><span>Delete selected nodes (with undo option)</span></div>
+      <div class="sc-row"><kbd class="kbd">Ctrl + click</kbd><span>Add or remove nodes from the selection</span></div>
+      <div class="sc-row"><kbd class="kbd">Shift + drag</kbd><span>Select an area of the graph</span></div>
+      <div class="sc-row"><kbd class="kbd">Double click</kbd><span>Investigate node or collapse/expand bubble</span></div>
+      <div class="sc-row"><kbd class="kbd">Esc</kbd><span>Close dialog or clear selection</span></div>
     </div>
     <div class="dlg-actions">
-      <button value="close" class="primary">Cerrar</button>
+      <button value="close" class="primary">Close</button>
     </div>
   </form>
 </dialog>
@@ -358,8 +357,6 @@
 <script src="vendor/cose-base.js"></script>
 <script src="vendor/cytoscape-fcose.js"></script>
 <script src="vendor/leaflet.js"></script>
-<script src="i18n.js"></script>
-<script src="i18n-en.js"></script>
 <script src="panels.js"></script>
 <script src="lab.js"></script>
 <script src="app.js"></script>

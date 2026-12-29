@@ -1,4 +1,4 @@
-"""Fuentes públicas chilenas con datos descargables: InfoProbidad, Registro de Empresas y Sociedades, tesis."""
+"""Chilean public sources with downloadable data: InfoProbidad, Registro de Empresas y Sociedades, theses."""
 
 import asyncio
 import csv
@@ -48,7 +48,7 @@ _ip_cache: tuple[float, list] | None = None
 
 
 async def infoprobidad_index(http) -> list[dict]:
-    """Listado completo de declaraciones (≈120.000); se descarga una vez por semana."""
+    """Full list of declarations (~120,000); downloaded once a week."""
     global _ip_cache
     async with _ip_lock:
         if _ip_cache and time.time() - _ip_cache[0] < 3600:
@@ -75,7 +75,7 @@ async def infoprobidad_index(http) -> list[dict]:
 
 
 def _razones(obj, out: list, path: str = ""):
-    """Recorre la declaración y junta toda entidad con razón social (empresas, empleadores, sociedades)."""
+    """Walks the declaration and collects every entity with a legal name (companies, employers, partnerships)."""
     if isinstance(obj, dict):
         razon = next((v for k, v in obj.items() if "Razon_Social" in k and _ok(v)), None)
         if razon:
@@ -90,23 +90,23 @@ def _razones(obj, out: list, path: str = ""):
 
 
 SECTION_REL = {
-    "Actividades_Profesionales_A_La_Fecha": "trabaja en (InfoProbidad)",
-    "Actividades_Profesionales_Ultimos_12_Meses": "trabajó en (InfoProbidad)",
-    "Actividades_Profesionales_Conyuge": "cónyuge trabaja en (InfoProbidad)",
-    "Derechos_Acciones_Chile": "socio o accionista (InfoProbidad)",
-    "Acciones_Derechos_Chile": "socio o accionista (InfoProbidad)",
-    "Instrumentos_Valor_TransableChile": "inversiones en (InfoProbidad)",
-    "Pasivos": "deuda con (InfoProbidad)",
-    "Patrimonio_Conyuge": "cónyuge relacionado con (InfoProbidad)",
+    "Actividades_Profesionales_A_La_Fecha": "works at (InfoProbidad)",
+    "Actividades_Profesionales_Ultimos_12_Meses": "worked at (InfoProbidad)",
+    "Actividades_Profesionales_Conyuge": "spouse works at (InfoProbidad)",
+    "Derechos_Acciones_Chile": "partner or shareholder (InfoProbidad)",
+    "Acciones_Derechos_Chile": "partner or shareholder (InfoProbidad)",
+    "Instrumentos_Valor_TransableChile": "investments in (InfoProbidad)",
+    "Pasivos": "debt with (InfoProbidad)",
+    "Patrimonio_Conyuge": "spouse related to (InfoProbidad)",
 }
 
 
 @register
 class InfoProbidad(Module):
     name = "infoprobidad"
-    title = "InfoProbidad (declaraciones de patrimonio, Chile)"
-    description = ("Funcionarios, autoridades y candidatos chilenos: cargo, institución, cónyuge, empresas, "
-                   "propiedades, vehículos y deudas según su declaración de patrimonio e intereses")
+    title = "InfoProbidad (asset declarations, Chile)"
+    description = ("Chilean officials, authorities and candidates: position, institution, spouse, companies, "
+                   "properties, vehicles and debts from their declaration of assets and interests")
     inputs = ("person",)
     sources = ("infoprobidad.cl",)
     timeout = 240
@@ -115,7 +115,7 @@ class InfoProbidad(Module):
         name = ctx.value.strip()
         qt = tokens(name)
         if len(qt) < 2:
-            raise Skip("Hace falta nombre y apellido")
+            raise Skip("First and last name required")
         rows = await infoprobidad_index(ctx.http)
         exact, compatible, similar = defaultdict(list), defaultdict(list), defaultdict(list)
         variants = name_variants(name)
@@ -132,29 +132,29 @@ class InfoProbidad(Module):
         else:
             similar.update(compatible)
         if not exact and not similar:
-            ctx.message = f"No aparece entre las {len(rows):,} declaraciones".replace(",", ".")
+            ctx.message = f"Not found among the {len(rows):,} declarations".replace(",", ".")
             return
         if similar:
             items = sorted(similar.items(), key=lambda kv: -len(kv[1]))[:15]
-            ctx.enrich({"InfoProbidad: nombres parecidos": [
+            ctx.enrich({"InfoProbidad: similar names": [
                 f"{_title(n)} · {_title(ds[-1]['Cargo'])} · {_title(ds[-1]['ServicioEntidad'])} ({ds[-1]['FechaDeclaracion'][:4]})"
                 for n, ds in items]})
         if len(exact) > 3:
-            ctx.enrich({"InfoProbidad: homónimos": [f"{_title(n)} · {_title(ds[-1]['Cargo'])}" for n, ds in exact.items()]})
-            ctx.message = f"{len(exact)} declarantes con ese nombre: agrega el segundo apellido para distinguirlos"
+            ctx.enrich({"InfoProbidad: namesakes": [f"{_title(n)} · {_title(ds[-1]['Cargo'])}" for n, ds in exact.items()]})
+            ctx.message = f"{len(exact)} declarants with that name: add the second surname to tell them apart"
             return
         for full, decls in exact.items():
             decls.sort(key=lambda d: d["FechaDeclaracion"] or "")
             await self._declarant(ctx, full, decls, own=len(exact) == 1)
-        ctx.message = (f"{sum(len(v) for v in exact.values())} declaraciones de {len(exact)} persona(s)"
-                       + (f" · {len(similar)} con nombre parecido" if similar else ""))
+        ctx.message = (f"{sum(len(v) for v in exact.values())} declarations by {len(exact)} person(s)"
+                       + (f" · {len(similar)} with a similar name" if similar else ""))
 
     async def _declarant(self, ctx, full, decls, own):
         last = decls[-1]
         cargos = list(dict.fromkeys(f"{_title(d['Cargo'])} — {_title(d['ServicioEntidad'])} ({(d['FechaDeclaracion'] or '')[:4]})"
                                     for d in reversed(decls)))
-        pid = ctx.entity["id"] if own else ctx.add("person", _title(full), {"Fuente": "InfoProbidad"},
-                                                    rel="mismo nombre (InfoProbidad)", pivot=False)
+        pid = ctx.add("person", _title(full), {"Source": "InfoProbidad"},
+                                                    rel="same name (InfoProbidad)", pivot=False)
         if not pid:
             return
         r = await ctx.http.post(IP_JSON, data={"ID": last["IdDeclaracion"]}, headers=UA, timeout=60)
@@ -169,34 +169,34 @@ class InfoProbidad(Module):
                     for v in dec.get("Vehiculos_Motorizados") or []]
         pas = dec.get("Pasivos") or {}
         ctx.enrich({
-            "Cargo (InfoProbidad)": f"{_title(last['Cargo'])} — {_title(last['ServicioEntidad'])}",
-            "Historial de cargos": cargos[:20],
-            "Profesión": _title(_name(who.get("Profesion_Oficio")) or ""),
-            "Estado civil": _title(_name(who.get("Estado_Civil")) or ""),
-            "Renta o grado": ent.get("Grado_Renta_Mensual") if _ok(ent.get("Grado_Renta_Mensual")) else None,
-            "Asumió el cargo": _date(ent.get("Fecha_Asuncion_Cargo")),
-            "Comuna declarada": _title(", ".join(x for x in (_name(who.get("Comuna")), _name(who.get("Region"))) if x)),
-            "Vehículos declarados": [_title(v) for v in vehicles if v],
-            "Deudas declaradas": f"${int(pas['Monto_Global_Pesos']):,}".replace(",", ".") if str(pas.get("Monto_Global_Pesos", "")).isdigit() and int(pas["Monto_Global_Pesos"]) else None,
-            "_links": [["Declaración en InfoProbidad", IP_PAGE.format(last["IdDeclaracion"])]]
-                      + [[f"Declaración {d['FechaDeclaracion'][:10]}", IP_PAGE.format(d["IdDeclaracion"])] for d in reversed(decls[:-1][-5:])],
+            "Position (InfoProbidad)": f"{_title(last['Cargo'])} — {_title(last['ServicioEntidad'])}",
+            "Position history": cargos[:20],
+            "Profession": _title(_name(who.get("Profesion_Oficio")) or ""),
+            "Marital status": _title(_name(who.get("Estado_Civil")) or ""),
+            "Salary or grade": ent.get("Grado_Renta_Mensual") if _ok(ent.get("Grado_Renta_Mensual")) else None,
+            "Took office": _date(ent.get("Fecha_Asuncion_Cargo")),
+            "Declared commune": _title(", ".join(x for x in (_name(who.get("Comuna")), _name(who.get("Region"))) if x)),
+            "Declared vehicles": [_title(v) for v in vehicles if v],
+            "Declared debts": f"${int(pas['Monto_Global_Pesos']):,}".replace(",", ".") if str(pas.get("Monto_Global_Pesos", "")).isdigit() and int(pas["Monto_Global_Pesos"]) else None,
+            "_links": [["Declaration at InfoProbidad", IP_PAGE.format(last["IdDeclaracion"])]]
+                      + [[f"Declaration {d['FechaDeclaracion'][:10]}", IP_PAGE.format(d["IdDeclaracion"])] for d in reversed(decls[:-1][-5:])],
         }, eid=pid)
         ctx.found += 1
         if rut_parts(who.get("RUN") or ""):
-            ctx.add("rut", who["RUN"], {"Fuente": "InfoProbidad"}, rel="RUT (InfoProbidad)", parent=pid, pivot=False)
-        org = ctx.add("organization", _title(last["ServicioEntidad"]), {"Tipo": "Institución pública"},
+            ctx.add("rut", who["RUN"], {"Source": "InfoProbidad"}, rel="RUT (InfoProbidad)", parent=pid, pivot=False)
+        org = ctx.add("organization", _title(last["ServicioEntidad"]), {"Type": "Public institution"},
                       rel=f"{_title(last['Cargo']).lower()} (InfoProbidad)", parent=pid, pivot=False)
         spouse = dec.get("Datos_del_Conyuge") or {}
         sname = " ".join(x for x in (spouse.get("nombre"), spouse.get("Apellido_Paterno"), spouse.get("Apellido_Materno")) if _ok(x))
         sid = None
         if len(sname.split()) >= 2:
-            sid = ctx.add("person", _title(sname), {"Fuente": "InfoProbidad"}, rel="cónyuge (InfoProbidad)", parent=pid, pivot=False)
+            sid = ctx.add("person", _title(sname), {"Source": "InfoProbidad"}, rel="spouse (InfoProbidad)", parent=pid, pivot=False)
         for prop in (dec.get("Bienes_Inmuebles_Situados_En_Chile") or [])[:15]:
             addr = ", ".join(x for x in (prop.get("Direccion"), _name(prop.get("Comuna")), _name(prop.get("Region"))) if _ok(x))
             if addr and _ok(prop.get("Direccion")):
-                ctx.add("location", _title(addr) + ", Chile", {"Rol de avalúo": prop.get("Rol_Avaluo"),
-                                                               "Inscripción": prop.get("Annio")},
-                        rel="propiedad declarada (InfoProbidad)", parent=pid, pivot=False)
+                ctx.add("location", _title(addr) + ", Chile", {"Tax valuation rol": prop.get("Rol_Avaluo"),
+                                                               "Registry year": prop.get("Annio")},
+                        rel="declared property (InfoProbidad)", parent=pid, pivot=False)
         found: list = []
         _razones(dec, found)
         seen = set()
@@ -205,16 +205,16 @@ class InfoProbidad(Module):
             if key in seen or (org and key == _title(last["ServicioEntidad"]).lower()):
                 continue
             seen.add(key)
-            # trabajo independiente: la «razón social» es la propia persona o su cónyuge, y el RUT es el personal
+            # self-employment: the "legal name" is the person themselves or their spouse, and the RUT is the personal one
             rt = set(tokens(razon))
             owner = (pid if len(rt) >= 2 and rt <= set(tokens(full))
                      else sid if sid and len(rt) >= 2 and rt <= set(tokens(sname)) else None)
             if owner:
                 if rut and rut_parts(rut):
-                    ctx.add("rut", rut, {"Fuente": "InfoProbidad"}, rel="RUT (InfoProbidad)", parent=owner, pivot=False)
+                    ctx.add("rut", rut, {"Source": "InfoProbidad"}, rel="RUT (InfoProbidad)", parent=owner, pivot=False)
                 continue
-            attrs = {"RUT": rut_fmt(*rut_parts(rut)) if rut and rut_parts(rut) else None, "Rubro": _title(rubro or "")}
-            oid = ctx.add("organization", razon, attrs, rel=SECTION_REL.get(section, "relacionado (InfoProbidad)"),
+            attrs = {"RUT": rut_fmt(*rut_parts(rut)) if rut and rut_parts(rut) else None, "Industry": _title(rubro or "")}
+            oid = ctx.add("organization", razon, attrs, rel=SECTION_REL.get(section, "related (InfoProbidad)"),
                           parent=pid, pivot=False)
             if oid and rut and rut_parts(rut):
                 ctx.add("rut", rut, {}, rel="RUT", parent=oid, pivot=False)
@@ -245,7 +245,7 @@ def _search(con, query: str, limit: int) -> list[tuple[int, str]]:
 
 
 async def empresas_ready(http) -> tuple[sqlite3.Connection, list[str]]:
-    """Descarga (una vez) los archivos anuales del Registro de Empresas y Sociedades a una base local."""
+    """Downloads (once) the Registro de Empresas y Sociedades yearly files into a local database."""
     async with _res_lock:
         con = _res_db()
         have = dict(con.execute("SELECT id, modificado FROM archivo"))
@@ -318,13 +318,13 @@ def _company(con, num: int) -> dict | None:
         "razon": last[1],
         "attrs": {
             "RUT": rut_fmt(num, first[0]),
-            "Tipo de sociedad": last[2],
-            "Constituida": next((a[4] for a in acts if "CONSTITU" in (a[3] or "").upper()), first[4]),
-            "Comuna": _title(last[5]),
+            "Company type": last[2],
+            "Incorporated": next((a[4] for a in acts if "CONSTITU" in (a[3] or "").upper()), first[4]),
+            "Commune": _title(last[5]),
             "Capital": f"${last[6]:,}".replace(",", ".") if last[6] else None,
-            "Disuelta": next((a[4] for a in acts if "DISOLU" in (a[3] or "").upper()), None),
-            "Historial (Registro de Empresas)": [f"{a[4]} · {_title(a[3] or '')}" for a in acts][-20:] if len(acts) > 1 else None,
-            "Nombres anteriores": list(dict.fromkeys(a[1] for a in acts if a[1] != last[1])) or None,
+            "Dissolved": next((a[4] for a in acts if "DISOLU" in (a[3] or "").upper()), None),
+            "History (Registro de Empresas)": [f"{a[4]} · {_title(a[3] or '')}" for a in acts][-20:] if len(acts) > 1 else None,
+            "Previous names": list(dict.fromkeys(a[1] for a in acts if a[1] != last[1])) or None,
             "_links": [["Registro de Empresas y Sociedades", "https://www.registrodeempresasysociedades.cl/",
                         [["RUT", f"{num}-{first[0]}"]]]],
         },
@@ -334,9 +334,9 @@ def _company(con, num: int) -> dict | None:
 @register
 class EmpresasChile(Module):
     name = "empresas_cl"
-    title = "Empresas chilenas (Registro de Empresas y Sociedades)"
-    description = ("Razón social, tipo, fecha de constitución, comuna, capital e historial de una empresa por su RUT; "
-                   "para personas, sociedades con su nombre completo o sus dos apellidos (empresas creadas desde 2013)")
+    title = "Chilean companies (Registro de Empresas y Sociedades)"
+    description = ("Legal name, type, incorporation date, commune, capital and history of a company by its RUT; "
+                   "for people, companies named after their full name or their two surnames (companies created since 2013)")
     inputs = ("rut", "person", "organization")
     sources = ("datos.gob.cl",)
     timeout = 900
@@ -349,12 +349,12 @@ class EmpresasChile(Module):
             if t == "rut":
                 p = rut_parts(ctx.value)
                 if not p or p[0] < 50_000_000:
-                    raise Skip("Sólo aplica a RUT de empresas (50 millones o más)")
+                    raise Skip("Only applies to company RUTs (50 million or higher)")
                 c = _company(con, p[0])
                 if not c:
-                    ctx.message = "No figura entre las empresas creadas por el Registro (desde 2013)"
+                    ctx.message = "Not among the companies created through the Registro (since 2013)"
                     return
-                ctx.add("organization", c["razon"], c["attrs"], rel="razón social", pivot=False)
+                ctx.add("organization", c["razon"], c["attrs"], rel="legal name", pivot=False)
                 ctx.found += 1
             elif t == "organization":
                 q = " ".join(f'"{w}"' for w in tokens(ctx.value) if len(w) > 1)
@@ -373,14 +373,14 @@ class EmpresasChile(Module):
             con.close()
         if missing:
             ctx.message = ((ctx.message + " · ") if ctx.message else "") + \
-                f"datos.gob.cl no entregó {len(missing)} de los archivos anuales; se reintentará en la próxima búsqueda"
+                f"datos.gob.cl did not deliver {len(missing)} of the yearly files; will retry on the next search"
         elif first_time and not ctx.message:
-            ctx.message = "Base de empresas descargada (sólo la primera vez)"
+            ctx.message = "Company database downloaded (first time only)"
 
     async def _person(self, ctx, con):
         parts = [w for w in tokens(ctx.value) if len(w) > 1]
         if len(parts) < 2:
-            raise Skip("Hace falta nombre y apellido")
+            raise Skip("First and last name required")
         full_q = " ".join(f'"{w}"' for w in parts)
         named = [(n, r) for n, r in _search(con, full_q, 40) if name_match(r, ctx.value, [])]
         surname = []
@@ -391,33 +391,33 @@ class EmpresasChile(Module):
         for num, _ in named[:10]:
             c = _company(con, num)
             if c:
-                c["attrs"]["Verificación"] = "Su nombre completo está en la razón social"
-                oid = ctx.add("organization", c["razon"], c["attrs"], rel="empresa con su nombre", pivot=False)
+                c["attrs"]["Verification"] = "Their full name appears in the legal name"
+                oid = ctx.add("organization", c["razon"], c["attrs"], rel="company by name", pivot=False)
                 if oid:
                     ctx.add("rut", c["rut"], {}, rel="RUT", parent=oid, pivot=False)
                 ctx.found += 1
         if surname:
-            ctx.enrich({"Sociedades con sus dos apellidos (posibles familiares)": [
+            ctx.enrich({"Companies with their two surnames (possible relatives)": [
                 f"{r} · {_company(con, n)['rut']}" for n, r in surname[:20]]})
-        ctx.message = (f"{len(named)} empresa(s) con su nombre completo"
-                       + (f" · {len(surname)} sociedades con sus dos apellidos (posibles familiares)" if surname else ""))
+        ctx.message = (f"{len(named)} company(ies) with their full name"
+                       + (f" · {len(surname)} companies with their two surnames (possible relatives)" if surname else ""))
 
 
-# ---------------------------------------------------------------- Tesis (LA Referencia)
+# ---------------------------------------------------------------- Theses (LA Referencia)
 
 @register
 class TesisLatam(Module):
     name = "tesis_latam"
-    title = "Tesis y publicaciones (LA Referencia)"
-    description = ("Tesis de pregrado, magíster y doctorado, y artículos de repositorios universitarios de Chile y "
-                   "Latinoamérica firmados con ese nombre: universidad, año, tema y enlace")
+    title = "Theses and publications (LA Referencia)"
+    description = ("Undergraduate, master's and doctoral theses, and articles from university repositories in Chile and "
+                   "Latin America signed with that name: university, year, topic and link")
     inputs = ("person",)
     sources = ("lareferencia.info",)
 
     async def run(self, ctx):
         name = ctx.value.strip()
         if len(tokens(name)) < 2:
-            raise Skip("Hace falta nombre y apellido")
+            raise Skip("First and last name required")
         variants = name_variants(name)[:2]
         records = {}
         for q in [name] + variants:
@@ -427,20 +427,20 @@ class TesisLatam(Module):
                             "institutions", "subjects", "rawData"]}, headers=UA, timeout=40)
             for rec in (d or {}).get("records") or []:
                 records.setdefault(rec["id"], rec)
-        kinds = {"bachelorThesis": "Tesis de pregrado", "masterThesis": "Tesis de magíster", "doctoralThesis": "Tesis de doctorado",
-                 "article": "Artículo", "book": "Libro", "conferenceObject": "Ponencia", "report": "Informe"}
+        kinds = {"bachelorThesis": "Bachelor thesis", "masterThesis": "Master's thesis", "doctoralThesis": "Doctoral thesis",
+                 "article": "Article", "book": "Book", "conferenceObject": "Conference paper", "report": "Report"}
         exact, partial = [], []
         for rec in records.values():
             authors = [" ".join(reversed([p.strip() for p in a.split(",", 1)])) for a in rec.get("primaryAuthors") or []]
             match = next((m for m in (name_match(a, name, variants) for a in authors) if m), None)
             if not match:
                 continue
-            if match[0] == "exacta" and not any(same_name(a, name) for a in authors):
-                match = ("parcial", match[1])
+            if match[0] == "exact" and not any(same_name(a, name) for a in authors):
+                match = ("partial", match[1])
             raw = rec.get("rawData") or {}
             item = {
                 "title": rec.get("title"),
-                "kind": kinds.get((rec.get("formats") or [""])[0], (rec.get("formats") or ["Documento"])[0]),
+                "kind": kinds.get((rec.get("formats") or [""])[0], (rec.get("formats") or ["Document"])[0]),
                 "year": (rec.get("publicationDates") or [None])[0],
                 "inst": (rec.get("institutions") or [None])[0],
                 "country": raw.get("network_name_str"),
@@ -448,23 +448,23 @@ class TesisLatam(Module):
                 "advisor": [" ".join(reversed([p.strip() for p in a.split(",", 1)])) for a in rec.get("secondaryAuthors") or []][:2],
                 "subjects": [s[0] for s in rec.get("subjects") or [] if s][:5],
             }
-            (exact if match[0] == "exacta" else partial).append(item)
+            (exact if match[0] == "exact" else partial).append(item)
         if not exact and not partial:
-            ctx.message = "Sin tesis ni publicaciones con ese nombre"
+            ctx.message = "No theses or publications with that name"
             return
-        line = lambda it: f"{it['title']} · {it['kind']} · {it['inst'] or ''} ({it['year'] or 's/f'})"
-        theses = [it for it in exact if it["kind"].startswith("Tesis") and it["url"]]
+        line = lambda it: f"{it['title']} · {it['kind']} · {it['inst'] or ''} ({it['year'] or 'n.d.'})"
+        theses = [it for it in exact if it["kind"] in ("Bachelor thesis", "Master's thesis", "Doctoral thesis") and it["url"]]
         for it in theses[:15]:
             ctx.add("url", it["url"], {
-                "Título": it["title"], "Tipo": it["kind"], "Año": it["year"], "Institución": it["inst"],
-                "País": it["country"], "Profesor guía": it["advisor"] or None, "Temas": it["subjects"] or None,
-                "_links": [["Abrir tesis", it["url"]]],
+                "Title": it["title"], "Type": it["kind"], "Year": it["year"], "Institution": it["inst"],
+                "Country": it["country"], "Thesis advisor": it["advisor"] or None, "Topics": it["subjects"] or None,
+                "_links": [["Open thesis", it["url"]]],
             }, rel=it["kind"].lower(), pivot=False)
             if it["inst"] and not it["inst"].startswith("Agencia Nacional"):
-                ctx.add("organization", it["inst"], {"Tipo": "Universidad"},
-                        rel=f"estudió en ({it['year']})" if it["year"] else "estudió en", pivot=False)
+                ctx.add("organization", it["inst"], {"Type": "University"},
+                        rel=f"studied at ({it['year']})" if it["year"] else "studied at", pivot=False)
         others = [it for it in exact if it not in theses]
-        ctx.enrich({"Publicaciones (LA Referencia)": [line(it) for it in others[:25]],
-                    "Tesis con nombre parecido": [line(it) for it in partial[:15]]})
-        ctx.message = (f"{len(theses)} tesis y {len(others)} publicaciones con su nombre completo"
-                       + (f" · {len(partial)} con nombre parecido" if partial else ""))
+        ctx.enrich({"Publications (LA Referencia)": [line(it) for it in others[:25]],
+                    "Theses with a similar name": [line(it) for it in partial[:15]]})
+        ctx.message = (f"{len(theses)} theses and {len(others)} publications with their full name"
+                       + (f" · {len(partial)} with a similar name" if partial else ""))

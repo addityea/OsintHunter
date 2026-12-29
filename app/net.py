@@ -25,7 +25,7 @@ USER_AGENT = (
 
 
 class _HttpCache:
-    """Caché HTTP local en SQLite con TTL configurable para peticiones GET."""
+    """Local SQLite HTTP cache with a configurable TTL for GET requests."""
 
     def __init__(self, db_path: Path | None = None):
         self.path = db_path or (DATA_DIR / "http_cache.db")
@@ -79,7 +79,7 @@ class _HttpCache:
     def set(self, method: str, url: str, resp: httpx.Response, params: Any = None) -> None:
         if method.upper() != "GET" or resp.status_code not in (200, 404):
             return
-        # Evitar cachear respuestas enormes (>2 MB)
+        # Avoid caching huge responses (>2 MB)
         if len(resp.content) > 2 * 1024 * 1024:
             return
         key = self._make_key(method, url, params)
@@ -107,7 +107,7 @@ class _HttpCache:
 
 
 class _DomainRateLimiter:
-    """Token bucket asyncio por dominio."""
+    """Per-domain asyncio token bucket."""
 
     def __init__(self, rate_per_sec: float = 4.0):
         self.rate = max(0.2, float(rate_per_sec or 4.0))
@@ -146,7 +146,7 @@ class StealthResponse:
 
 
 class SmartClient:
-    """Cliente HTTP inteligente con caché SQLite, rate-limit por dominio, proxy/Tor y curl_cffi."""
+    """Smart HTTP client with SQLite cache, per-domain rate limiting, proxy/Tor and curl_cffi."""
 
     def __init__(self, cache_path: Path | None = None):
         self.cache = _HttpCache(cache_path)
@@ -233,7 +233,7 @@ class SmartClient:
         timeout: float = 20.0,
         **kwargs: Any,
     ) -> StealthResponse | httpx.Response:
-        """Petición anti-WAF usando curl_cffi (impersonate='chrome') con fallback transparente a httpx."""
+        """Anti-WAF request using curl_cffi (impersonate='chrome'), transparently falling back to httpx."""
         ttl = int(settings.get("http_cache_ttl", 3600) if cache_ttl is None else cache_ttl)
         if not bypass_cache and method.upper() == "GET":
             cached = self.cache.get(method, url, ttl=ttl)
