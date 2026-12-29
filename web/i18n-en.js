@@ -1395,6 +1395,9 @@ Object.assign(I18N_EN.text, {
   "IA lista": "AI ready",
   "Preguntar": "Ask",
   "✨ Sugerir siguientes pasos": "✨ Suggest next steps",
+  "Analista IA": "AI Analyst",
+  "Sin conexión con LLM local ({}).": "No connection to local LLM ({}).",
+  "LLM respondió {}": "LLM replied {}",
 });
 
 I18N.load(I18N_EN);
