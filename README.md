@@ -76,7 +76,7 @@ Most OSINT scripts dump raw URLs and leave you guessing who is real and who is a
       <b>FININT Flow Analyzer</b> · automatic triangulation cycles, smurfing under threshold &amp; pass-through mule detection from CSV
     </td>
     <td>
-      <img src="docs/screenshots/v2/06_geoint_mapa_fov.png" alt="GEOINT Camera FOV Cone"><br>
+      <img src="docs/screenshots/v2/06_geoint_mapa_fov.png" alt="GEOINT map with geolocated entities"><br>
       <b>GEOINT &amp; Chronolocation</b> · OpenStreetMap clue triangulation, NOAA solar shadows, historical weather &amp; camera FOV cones
     </td>
   </tr>
