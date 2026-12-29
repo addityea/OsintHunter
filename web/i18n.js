@@ -3,11 +3,12 @@
 // Traducción de la interfaz. El código y los módulos escriben en español; en inglés se traduce lo que se muestra
 // (texto del DOM, atributos, diálogos, etiquetas del grafo e informe) con el diccionario de i18n-en.js.
 const I18N = (() => {
-  const lang = localStorage.getItem("osint-lang") === "en" ? "en" : "es";
+  // English is the default; Spanish is opted into explicitly (localStorage or /api/settings)
+  const lang = localStorage.getItem("osint-lang") === "es" ? "es" : "en";
   const locale = lang === "en" ? "en-US" : "es-CL";
   const exact = new Map(), keys = new Map(), patterns = [];
   const missing = new Set();
-  const SPANISH = /[áéíóúñ¿¡]|\b(de|del|los|las|una|con|sin|para|que|por|sus|nodos?|cuentas?|buscar|investigar|caso)\b/i;
+  const SPANISH = /[áéíóúñ¿¡«]|\b(de|del|los|las|una|con|sin|para|que|por|sus|nodos?|cuentas?|buscar|investigar|caso|casos|nuevo|acciones|vista|exportar|opciones|avanzadas|pegar|soltar|archivo|correo|informe|alertas|conexiones|ajustes|notas|bóveda|cifrar|hipótesis|pistas|sombras|cronología|fuentes|objetivo|dossier|aún|todas|usar|transcribir|decodificar|pega|arrastra|extraer|hallar|buscar|lugar|lugares|radio|distancia|triangulaci|estilo|autoría|revisiones|borrado|filtradas|clonado|ocultos)\b/i;
   const SKIP = "textarea, input, script, style, code, [data-notr], .det-title, .det-value, .leaflet-attribution-flag";
 
   const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

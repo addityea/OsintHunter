@@ -128,7 +128,7 @@ function toast(msg, opts = false) {
   return { remove: () => { clearTimeout(timer); remove(); } };
 }
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-const typeInfo = (t) => S.types[t] || { label: t, color: "#999", shape: "ellipse" };
+const typeInfo = (t) => S.types[t] || { label: t, color: "#565f89", shape: "ellipse" };
 const badge = (t) => `<span class="badge" style="background:${typeInfo(t).color}">${esc(typeInfo(t).label)}</span>`;
 const short = (s, n = 30) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
@@ -150,36 +150,36 @@ function initGraph() {
     boxSelectionEnabled: true,
     style: [
       { selector: "node", style: {
-        "background-color": "data(color)", shape: "data(shape)", label: "data(short)", color: "#e6dace",
+        "background-color": "data(color)", shape: "data(shape)", label: "data(short)", color: "#a9b1d6",
         "font-size": 10, "text-valign": "bottom", "text-margin-y": 4, width: "data(size)", height: "data(size)",
-        "text-outline-color": "#0a0806", "text-outline-width": 2, "border-width": 0, "min-zoomed-font-size": 6 } },
-      { selector: 'node[conf = "Alta"]', style: { "border-width": 3, "border-color": "#4caf50" } },
-      { selector: 'node[conf = "Media"]', style: { "border-width": 2, "border-color": "#ffb300" } },
-      { selector: 'node[conf = "Baja"]', style: { "border-width": 1.5, "border-color": "#6e3b2c", opacity: 0.72 } },
-      { selector: 'node[verdict = "confirmada"]', style: { "border-width": 4, "border-color": "#3ddc84", opacity: 1,
-        color: "#9ff0c0", "underlay-color": "#3ddc84", "underlay-opacity": 0.22, "underlay-padding": 6 } },
-      { selector: 'node[verdict = "descartada"]', style: { "border-width": 2, "border-color": "#5a5048", "border-style": "dashed",
-        opacity: 0.3, color: "#8a7f75" } },
-      { selector: "node.folded", style: { "border-width": 5, "border-style": "double", "border-color": "#ffd166" } },
-      { selector: "node[?root]", style: { "border-width": 4, "border-color": "#ff7a1a", "font-weight": "bold", "font-size": 12,
-        color: "#ffb066", "underlay-color": "#ff7a1a", "underlay-opacity": 0.18, "underlay-padding": 10, "underlay-shape": "ellipse" } },
-      { selector: "node.scanning", style: { "border-width": 3, "border-color": "#ffd166", "border-style": "dashed" } },
+        "text-outline-color": "#1a1b26", "text-outline-width": 2, "border-width": 0, "min-zoomed-font-size": 6 } },
+      { selector: 'node[conf = "Alta"]', style: { "border-width": 3, "border-color": "#9ece6a" } },
+      { selector: 'node[conf = "Media"]', style: { "border-width": 2, "border-color": "#e0af68" } },
+      { selector: 'node[conf = "Baja"]', style: { "border-width": 1.5, "border-color": "#565f89", opacity: 0.72 } },
+      { selector: 'node[verdict = "confirmada"]', style: { "border-width": 4, "border-color": "#9ece6a", opacity: 1,
+        color: "#c7e8b2", "underlay-color": "#9ece6a", "underlay-opacity": 0.22, "underlay-padding": 6 } },
+      { selector: 'node[verdict = "descartada"]', style: { "border-width": 2, "border-color": "#565f89", "border-style": "dashed",
+        opacity: 0.3, color: "#565f89" } },
+      { selector: "node.folded", style: { "border-width": 5, "border-style": "double", "border-color": "#e0af68" } },
+      { selector: "node[?root]", style: { "border-width": 4, "border-color": "#7aa2f7", "font-weight": "bold", "font-size": 12,
+        color: "#b8cfe8", "underlay-color": "#7aa2f7", "underlay-opacity": 0.18, "underlay-padding": 10, "underlay-shape": "ellipse" } },
+      { selector: "node.scanning", style: { "border-width": 3, "border-color": "#e0af68", "border-style": "dashed" } },
       { selector: "node[?isGroup]", style: { shape: "round-rectangle", "background-color": "data(color)", "background-opacity": 0.07,
         "border-width": 1.5, "border-style": "dashed", "border-color": "data(color)", "border-opacity": 0.8, label: "data(short)",
         color: "data(color)", "font-size": 14, "font-weight": "bold", "text-valign": "top", "text-halign": "center", "text-margin-y": -6,
         padding: 24, "compound-sizing-wrt-labels": "include", "underlay-opacity": 0 } },
       { selector: "node[?isGroup].grp-collapsed", style: { "background-opacity": 0.4, "border-style": "double", "border-width": 5,
         "text-valign": "bottom", "text-margin-y": 6, "font-size": 12 } },
-      { selector: "node:selected", style: { "border-width": 4, "border-color": "#ffa04d", "border-style": "solid",
-        "underlay-color": "#ff7a1a", "underlay-opacity": 0.3, "underlay-padding": 8 } },
+      { selector: "node:selected", style: { "border-width": 4, "border-color": "#89b4fa", "border-style": "solid",
+        "underlay-color": "#7aa2f7", "underlay-opacity": 0.3, "underlay-padding": 8 } },
       { selector: "node[?isGroup]:selected", style: { "underlay-opacity": 0, "border-width": 3, "border-color": "data(color)", "background-opacity": 0.14 } },
       { selector: "edge", style: {
-        width: 1.2, "line-color": "#3d2f22", "target-arrow-color": "#3d2f22", "target-arrow-shape": "triangle",
-        "arrow-scale": 0.7, "curve-style": "bezier", label: "data(label)", "font-size": 8, color: "#c9a383",
-        "text-rotation": "autorotate", "text-opacity": 0, "text-outline-color": "#0a0806", "text-outline-width": 2 } },
-      { selector: "edge.hl", style: { "line-color": "#ff7a1a", "target-arrow-color": "#ff7a1a", "text-opacity": 1, width: 2 } },
+        width: 1.2, "line-color": "#2f3452", "target-arrow-color": "#2f3452", "target-arrow-shape": "triangle",
+        "arrow-scale": 0.7, "curve-style": "bezier", label: "data(label)", "font-size": 8, color: "#787c99",
+        "text-rotation": "autorotate", "text-opacity": 0, "text-outline-color": "#1a1b26", "text-outline-width": 2 } },
+      { selector: "edge.hl", style: { "line-color": "#7aa2f7", "target-arrow-color": "#7aa2f7", "text-opacity": 1, width: 2 } },
       { selector: ".faded", style: { opacity: 0.12 } },
-      { selector: "edge.meta", style: { "line-style": "dashed", "line-color": "#6b4a2c", "target-arrow-color": "#6b4a2c", width: 1.6 } },
+      { selector: "edge.meta", style: { "line-style": "dashed", "line-color": "#414868", "target-arrow-color": "#414868", width: 1.6 } },
       { selector: ".type-hidden, .low-hidden, .fold-hidden", style: { display: "none" } },
     ],
   });
@@ -1309,7 +1309,7 @@ document.addEventListener("keydown", (ev) => {
 });
 
 // ---------------------------------------------------------------- burbujas y nodos plegados
-const GROUP_COLORS = ["#ff9f43", "#4fc3f7", "#b388ff", "#69f0ae", "#ff6e9c", "#ffd54f", "#80cbc4", "#f48fb1"];
+const GROUP_COLORS = ["#7aa2f7", "#9ece6a", "#bb9af7", "#7dcfff", "#f7768e", "#e0af68", "#2ac3de", "#73daca"];
 const grpNode = (gid) => `grp:${gid}`;
 const isGroupId = (id) => typeof id === "string" && id.startsWith("grp:");
 const groupById = (gid) => S.layout.groups.find((g) => g.id === gid);
@@ -1780,7 +1780,7 @@ function renderMap() {
     const pop = `<div class="map-pop"><b data-goto="${esc(ent.id)}">${esc(ent.label)}</b>
       <div class="muted small">${esc(typeInfo(ent.type).label)} · ${lat.toFixed(4)}, ${lon.toFixed(4)}</div>
       ${near.length ? `<ul>${near.slice(0, 40).map(([o, rel]) => `<li data-goto="${esc(o.id)}">${esc(short(o.label, 40))} <span class="muted small">${esc(rel)}</span></li>`).join("")}</ul>` : ""}</div>`;
-    L.circleMarker([lat, lon], { radius: 7 + Math.min(near.length, 8), color: "#ff7a1a", fillColor: color, fillOpacity: 0.7, weight: 2 })
+    L.circleMarker([lat, lon], { radius: 7 + Math.min(near.length, 8), color: "#7aa2f7", fillColor: color, fillOpacity: 0.7, weight: 2 })
       .bindPopup(pop).bindTooltip(ent.label).on("click", () => select(ent.id)).addTo(mapLayer);
     n++;
   }
@@ -1905,7 +1905,7 @@ $("#layoutBtn").addEventListener("click", () => runLayout(true, true));
 $("#pngBtn").addEventListener("click", () => {
   if (!cy.nodes().length) return;
   const a = document.createElement("a");
-  a.href = cy.png({ full: true, scale: 2, bg: "#0a0806" });
+  a.href = cy.png({ full: true, scale: 2, bg: "#1a1b26" });
   a.download = "osint-grafo.png";
   a.click();
 });
@@ -1951,7 +1951,7 @@ function buildReport() {
   const ai = roots.map((r) => r.attrs?.["IA: resumen"]).filter(Boolean);
   const sources = [...new Set(ents.flatMap((e) => e.attrs?._fuentes || []))].sort();
   const notes = $("#notesArea").value.trim();
-  const img = cy.nodes().length ? cy.png({ full: true, scale: 1.6, bg: "#0a0806", maxWidth: 2200, maxHeight: 2200 }) : "";
+  const img = cy.nodes().length ? cy.png({ full: true, scale: 1.6, bg: "#1a1b26", maxWidth: 2200, maxHeight: 2200 }) : "";
   const now = new Date();
 
   const highConf = accounts.filter((a) => a.attrs?.["Nivel de confianza"] === "Alta" && a.attrs?._verdict !== "confirmada").length;
@@ -1989,27 +1989,27 @@ function buildReport() {
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe · ${esc(kase?.name || "Caso")}</title>
 <style>
-  :root { --acc: #e8650a; }
+  :root { --acc: #355e9e; }
   * { box-sizing: border-box; }
-  body { font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1d1712; margin: 0; background: #fff; }
+  body { font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1a1b26; margin: 0; background: #fff; }
   .page { max-width: 980px; margin: 0 auto; padding: 32px 40px; }
   header { border-bottom: 3px solid var(--acc); padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
   header h1 { margin: 0; font-size: 24px; } header .brand { color: var(--acc); font-weight: 800; letter-spacing: 2px; font-size: 12px; }
-  h2 { font-size: 16px; color: var(--acc); border-bottom: 1px solid #eadfd5; padding-bottom: 4px; margin: 26px 0 10px; break-after: avoid; }
-  .muted { color: #8a7f75; } .small { font-size: 11px; } .ok { color: #1f9d55; font-weight: 600; }
+  h2 { font-size: 16px; color: var(--acc); border-bottom: 1px solid #dfe3ee; padding-bottom: 4px; margin: 26px 0 10px; break-after: avoid; }
+  .muted { color: #565f89; } .small { font-size: 11px; } .ok { color: #2e7d4f; font-weight: 600; }
   .facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
-  .facts li { background: #fff3e8; border: 1px solid #f5cfa9; border-radius: 12px; padding: 3px 10px; }
+  .facts li { background: #eef2fb; border: 1px solid #c8d6f0; border-radius: 12px; padding: 3px 10px; }
   table { border-collapse: collapse; width: 100%; } td, th { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid #f0e8e0; }
-  th { font-size: 11px; text-transform: uppercase; color: #8a7f75; } a { color: #b44d00; word-break: break-all; }
-  table.kv td:first-child { width: 32%; color: #6b6058; } table.kv { margin: 4px 0 0; font-size: 12px; }
-  .item { padding: 8px 10px; border: 1px solid #eadfd5; border-radius: 6px; margin-bottom: 8px; break-inside: avoid; }
+  th { font-size: 11px; text-transform: uppercase; color: #565f89; } a { color: #3057a2; word-break: break-all; }
+  table.kv td:first-child { width: 32%; color: #565f89; } table.kv { margin: 4px 0 0; font-size: 12px; }
+  .item { padding: 8px 10px; border: 1px solid #dfe3ee; border-radius: 6px; margin-bottom: 8px; break-inside: avoid; }
   .item-h { display: flex; justify-content: space-between; gap: 10px; }
   .graph { width: 100%; border-radius: 6px; margin-top: 6px; }
-  .ai { background: #f7f3ef; border-left: 3px solid var(--acc); padding: 8px 12px; white-space: pre-wrap; }
+  .ai { background: #f2f5fc; border-left: 3px solid var(--acc); padding: 8px 12px; white-space: pre-wrap; }
   .notes { white-space: pre-wrap; background: #fafafa; border: 1px solid #eee; padding: 10px; border-radius: 6px; }
-  .toolbar { position: sticky; top: 0; background: #1d1712; padding: 8px 40px; display: flex; gap: 8px; justify-content: flex-end; }
+  .toolbar { position: sticky; top: 0; background: #1a1b26; padding: 8px 40px; display: flex; gap: 8px; justify-content: flex-end; }
   .toolbar button { background: var(--acc); color: #fff; border: 0; padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
-  .toolbar span { color: #c9b8a8; margin-right: auto; align-self: center; font-size: 12px; }
+  .toolbar span { color: #a9b1d6; margin-right: auto; align-self: center; font-size: 12px; }
   @media print { .toolbar { display: none; } .page { padding: 0; } h2 { margin-top: 18px; } @page { margin: 16mm; } }
 </style></head><body>
 <div class="toolbar"><span>Revisa el informe y guárdalo como PDF desde el diálogo de impresión.</span><button onclick="window.print()">Guardar como PDF / Imprimir</button></div>
@@ -2357,8 +2357,8 @@ function drawFovCone(lat, lon, bearingDeg, fovDeg, distM) {
     pts.push([(lat2 * 180) / Math.PI, (lon2 * 180) / Math.PI]);
   }
   pts.push([lat, lon]);
-  const poly = L.polygon(pts, { color: "#ff7a1a", weight: 2.5, fillColor: "#ff7a1a", fillOpacity: 0.28 }).addTo(fovLayer);
-  L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#ff7a1a", fillOpacity: 1 })
+  const poly = L.polygon(pts, { color: "#7aa2f7", weight: 2.5, fillColor: "#7aa2f7", fillOpacity: 0.28 }).addTo(fovLayer);
+  L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#7aa2f7", fillOpacity: 1 })
     .bindPopup(`<b>Cámara FOV</b><br>Rumbo ${bearingDeg}° · Apertura ${fovDeg}° · ${distM} m`)
     .addTo(fovLayer)
     .openPopup();
