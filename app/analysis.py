@@ -342,7 +342,7 @@ async def ai_verify(engine, job) -> None:
                           ensure_ascii=False)
     headers = {"Authorization": f"Bearer {settings.key('ai')}"} if settings.key("ai") else {}
     try:
-        r = await engine.http.post(f"{base}/chat/completions", headers=headers, timeout=180, json={
+        r = await engine.http.post(f"{base}/chat/completions", headers=headers, timeout=300, json={
             "model": model, "temperature": 0.1,
             "messages": [{"role": "system", "content": _ai_system()}, {"role": "user", "content": user_msg}],
         })
